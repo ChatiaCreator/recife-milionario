@@ -17,7 +17,8 @@ Para jogar, abra o `index.html` pelo GitHub Pages ou num servidor local. As imag
 | `js/vendor/peerjs.min.js` | Biblioteca PeerJS 1.5.5 (licença MIT em `peerjs.LICENSE`). |
 | `js/tabuleiro3d.js` | Tabuleiro 3D (V0.6). Só desenha; é baixado apenas quando a pessoa toca em "Ver em 3D". |
 | `js/vendor/three-0.187.min.js` | three.js 0.187 com GLTFLoader e OrbitControls (licença MIT em `three.LICENSE`). |
-| `modelos/` | Modelos 3D `.glb` do Meshy (opcionais). Veja `modelos/LEIA-ME.md`. |
+| `models/tokens/` | Modelo GLB opcional do mascote. Veja [as instruções de exportação](models/tokens/README.md). |
+| `modelos/` | Modelos GLB legados, incluindo as construções. Veja [a lista de arquivos](modelos/LEIA-ME.md). |
 | `img/` | Ilustrações (antes ficavam embutidas no HTML em base64) |
 | `testes/simular.js` | Simula centenas de partidas para testar regras e balanceamento |
 
@@ -56,6 +57,11 @@ Isso mostra, para cada modo, a média de rodadas, falências, construções e tr
 - O 3D (cerca de 200 KB compactado) só é baixado quando a pessoa liga. Quem joga em 2D não baixa nada a mais.
 - Arraste para girar a câmera e use pinça ou roda do mouse para o zoom. Toque numa casa para ver os detalhes.
 - Peças provisórias feitas em código: peões, casas (nível 1), sobrados (2), edifícios (3) e complexos (4). O telhado tem a cor do dono.
-- Quando os arquivos `.glb` do Meshy forem colocados em `modelos/`, eles substituem as peças provisórias sozinhos.
+- Os dados 3D exibem os valores sorteados na partida. Os peões saltam casa por casa e mantêm a identificação pela cor da base.
+- Arquivos GLB válidos substituem as peças provisórias conforme carregam. O mascote usa `models/tokens/mascote.glb` e aceita o caminho legado `modelos/peao.glb`.
 - Se o aparelho não tiver 3D (WebGL), aparece um aviso e o jogo continua em 2D.
 - O 3D não funciona abrindo o `index.html` direto do computador (`file://`); funciona no GitHub Pages ou num servidor local.
+
+## Testar o Lote 01
+
+Rode `node testes/lote01.mjs` para verificar as 36 combinações dos dados, a orientação das faces e casos de movimentação na Partida e na delegacia. Consulte o [planejamento por lotes](PLANEJAMENTO.md) para acompanhar as pendências.

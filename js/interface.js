@@ -17,7 +17,7 @@
   const CHAVE_SAVE = 'recife-v045-save', CHAVE_NOME = 'recife-nome';
   const CHAVE_ANFITRIAO = 'recife-v05-anfitriao', CHAVE_CONVIDADO = 'recife-v05-convidado';
   const CORES_GRUPO = ['#87502d', '#79cde8', '#e27daf', '#e99b38', '#d65454', '#e6c246', '#329c64', '#325da8', '#9ba6ae', '#a4bfbf'];
-  const CORES_JOG = ['#258eff', '#ef5350', '#44c57a', '#ffb436', '#b874ff', '#ff75b4', '#18cbd1', '#eee'];
+  const CORES_JOG = ['#258eff', '#ef5350', '#44c57a', '#ffb436', '#b874ff', '#ff75b4', '#18cbd1', '#eeeeee'];
   const ARTE = { 1: 'img/ibura.webp', 3: 'img/jordao.webp', 6: 'img/afogados.webp', 8: 'img/estancia.webp', 9: 'img/imbiribeira.webp', 11: 'img/arruda.webp' };
   // Imóveis ainda sem ilustração: emoji temático + fundo na cor do grupo
   const EMOJI = { 13: '🛒', 14: '🏠', 16: '🎓', 18: '🏘️', 19: '🌳', 21: '⛪', 23: '🔔', 24: '🎭', 26: '⚽', 27: '🌸', 29: '🌴', 31: '🏛️', 32: '💻', 34: '⭐', 37: '🦀', 39: '🏖️' };
@@ -34,7 +34,8 @@
   // ---------- Visão 3D (V0.6) ----------
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
-  let vista3d = null, abrindo3d = false, dadosRolando = false;
+  let vista3d = null, abrindo3d = false, abertura3d = 0;
+  let dadosRolando = false, animacaoRapida = false;
   function info3d() {
     const posDe = j => posVisual && posVisual[j] !== undefined ? posVisual[j] : S.players[j].pos;
     return {
@@ -42,7 +43,7 @@
       vez: S.turn, atual: posDe(S.turn), trilha, selecionado,
       owners: S.owners, levels: S.levels, mortgages: S.mortgages,
       eventoGrupo: S.event ? S.event.group : null, cores: CORES_JOG,
-      dados: dadosTemp || S.dice, rolando: dadosRolando,
+      dados: dadosRolando ? S.dice : dadosTemp || S.dice, rolando: dadosRolando, rapido: animacaoRapida,
     };
   }
   function desenhar3d() { if (vista3d && S) vista3d.desenhar(info3d()); }
@@ -50,33 +51,39 @@
   async function ligar3d() {
     if (vista3d || abrindo3d) return;
     abrindo3d = true; pintarBotao3d();
+    const abertura = ++abertura3d;
     const caixa = $('board3d');
-    caixa.classList.remove('hidden'); $('board').classList.add('hidden');
-    caixa.style.cssText = 'aspect-ratio:5/4;width:100%;border-radius:17px;overflow:hidden;background:radial-gradient(#2a6b8c,#082b43)'; // provisório: o GPT pode estilizar .board3d
+    caixa.style.cssText = 'aspect-ratio:5/4;width:100%;border-radius:17px;overflow:hidden;background:radial-gradient(#2a6b8c,#082b43)';
     try {
-      const teste = document.createElement('canvas');
-      if (!(teste.getContext('webgl2') || teste.getContext('webgl'))) throw new Error('sem WebGL');
       const m = await import(new URL('js/tabuleiro3d.js', document.baseURI).href);
-      const v = await m.criar(caixa, {
+      if (abertura !== abertura3d) return;
+      vista3d = m.criar(caixa, {
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],
         aoTocarCasa: i => { selecionado = i; atualizarDetalhe(); atualizarGestao(); },
+        aoPerderContexto: voltarAo2d,
       });
-      if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
-      vista3d = v; desenhar3d();
+      caixa.classList.remove('hidden'); $('board').classList.add('hidden');
+      desenhar3d();
       try { localStorage.setItem(CHAVE_VISAO, '3d'); } catch (e) { }
     } catch (e) {
       console.warn('Visão 3D indisponível:', e);
-      avisar('Não foi possível abrir o 3D neste aparelho. Continuando em 2D.');
-      desligar3d(); return;
-    } finally { abrindo3d = false; pintarBotao3d(); }
+      voltarAo2d();
+    } finally {
+      if (abertura === abertura3d) { abrindo3d = false; pintarBotao3d(); }
+    }
+  }
+  function voltarAo2d() {
+    desligar3d();
+    avisar('Não foi possível abrir ou manter o 3D neste aparelho. Continuando em 2D.');
   }
   function desligar3d() {
+    ++abertura3d;
     abrindo3d = false;
     if (vista3d) { vista3d.destruir(); vista3d = null; }
     $('board3d').classList.add('hidden'); $('board').classList.remove('hidden');
     try { localStorage.setItem(CHAVE_VISAO, '2d'); } catch (e) { }
-    pintarBotao3d(); pintarDados(animando);
+    pintarBotao3d(); pintarDados(dadosRolando);
   }
   const quer3d = () => { try { return localStorage.getItem(CHAVE_VISAO) === '3d'; } catch (e) { return false; } };
 
@@ -169,7 +176,10 @@
 
   async function animarRolagem(novo) {
     animando = true; clearTimeout(timer);
-    const quem = S.turn, origem = S.players[quem].pos, fast = rapido();
+    const quem = S.turn, fast = rapido();
+    const movimento = novo.lastMove;
+    dadosRolando = true;
+    animacaoRapida = fast;
     trilha = [];
     atualizar();
     try {
@@ -177,15 +187,15 @@
       dadosTemp = novo.dice; pintarDados(false, novo.dice[0] + novo.dice[1]);
       $('guide').firstChild.textContent = S.players[quem].name + ' tirou ' + novo.dice[0] + ' + ' + novo.dice[1] + ' = ' + (novo.dice[0] + novo.dice[1]) + '!';
       await dormir(fast ? 100 : 350);
-      if (novo.lastMove) {
-        for (let j = 1; j <= novo.lastMove.steps; j++) {
-          const pos = (origem + j) % 40;
+      if (movimento && movimento.player === quem && movimento.from === S.players[quem].pos) {
+        for (let j = 1; j <= movimento.steps; j++) {
+          const pos = (movimento.from + j) % 40;
           posVisual = { [quem]: pos }; trilha.push(pos);
           pintarPeoes(); await dormir(fast ? 45 : 145);
         }
       }
     } finally {
-      animando = false; posVisual = null; trilha = []; dadosTemp = null;
+      animando = false; dadosRolando = false; animacaoRapida = false; posVisual = null; trilha = []; dadosTemp = null;
       S = novo; selecionado = S.players[S.turn].pos;
       depois();
       if (pendente) { const p = pendente; pendente = null; receberEstado(p); }
@@ -255,7 +265,7 @@
     for (const n of (dadosTemp || S.dice)) {
       const f = el('span', String.fromCodePoint(0x267f + n), 'die'); f.setAttribute('aria-label', 'Dado ' + n); d.append(f);
     }
-    const soma = total || (!animando && S.last);
+    const soma = total || (dadosTemp ? dadosTemp[0] + dadosTemp[1] : S.last);
     if (!rolando && soma) d.append(el('b', '= ' + soma));
     desenhar3d();
   }
@@ -286,7 +296,7 @@
       c.el.classList.toggle('evento', !!(S.event && PROPS[i] && PROPS[i].group === S.event.group));
     });
     pintarPeoes();
-    pintarDados(animando);
+    pintarDados(dadosRolando);
     $('round').textContent = 'Rodada ' + Math.min(S.round, S.limit) + '/' + S.limit + (sala ? ' • Sala ' + sala.codigo + (souConvidado() && !sala.conectado ? ' • 📴 reconectando…' : '') : '');
     atualizarJogadores();
     atualizarGuia();
@@ -637,7 +647,7 @@
     if (animando) { pendente = novo; return; }
     if (S && novo.n <= S.n) { atualizar(); return; }   // nada novo (só presença dos jogadores)
     esperando = false;
-    if (novo.ultimaAcao === 'roll' && S) animarRolagem(novo);
+    if (novo.ultimaAcao === 'roll' && S && novo.n === (S.n || 0) + 1) animarRolagem(novo);
     else { S = novo; assinatura = ''; atualizar(); }
   }
 

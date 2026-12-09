@@ -6,15 +6,16 @@
  *   vista.desenhar(info)      // sempre que o estado ou a animação mudar
  *   vista.destruir()
  *
- * Peças provisórias são feitas em código. Se existirem os arquivos de MODELOS
- * (feitos no Meshy), eles substituem as peças provisórias automaticamente.
+ * Peças provisórias são feitas em código. Os arquivos listados em MODELOS
+ * substituem as peças provisórias conforme carregam.
  */
 import * as THREE from './vendor/three-0.187.min.js';
+import { criarDados } from './dados3d.js';
 
 // Modelos 3D opcionais (.glb). Arquivo ausente = peça provisória feita em código.
 // Altura de cada peça em "casas" do tabuleiro (1 = largura de uma casa).
 const MODELOS = {
-  peao: { arquivo: 'modelos/peao.glb', altura: 0.55 },
+  peao: { arquivo: 'models/tokens/mascote.glb', legado: 'modelos/peao.glb', altura: 0.46 },
   casa: { arquivo: 'modelos/casa.glb', altura: 0.28 },       // nível 1 (Casa)
   sobrado: { arquivo: 'modelos/sobrado.glb', altura: 0.36 }, // nível 2 (Sobrado)
   edificio: { arquivo: 'modelos/edificio.glb', altura: 0.55 }, // nível 3 (Edifício)
@@ -45,16 +46,17 @@ function carregarImagem(src) {
   return new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
 }
 
-export async function criar(container, op) {
-  const { NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, rotulo, aoTocarCasa } = op;
-  let assinaturaTex = '', ultimo = null, rolando = false;
+export function criar(container, op) {
+  const { NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, rotulo, aoTocarCasa, aoPerderContexto = () => {} } = op;
+  let assinaturaTex = '', ultimo = null, vivo = true, precisaRenderizar = true;
   const movimentoReduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- Cena ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const dispositivoMovel = matchMedia('(pointer: coarse)').matches;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dispositivoMovel ? 1.5 : 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.className = 'board3d-canvas';
   renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
@@ -67,7 +69,7 @@ export async function criar(container, op) {
   cena.add(new THREE.HemisphereLight(0xfff6e0, 0x284860, 1.6));
   const sol = new THREE.DirectionalLight(0xffffff, 2.2);
   sol.position.set(-6, 14, 8); sol.castShadow = true;
-  sol.shadow.mapSize.set(1024, 1024);
+  sol.shadow.mapSize.setScalar(dispositivoMovel ? 512 : 1024);
   Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
   sol.shadow.bias = -0.0008;
   cena.add(sol);
@@ -92,7 +94,7 @@ export async function criar(container, op) {
   const imagens = {};
   const pendentes = [['cidade', 'img/cidade.webp'], ['logo', 'img/logo.webp'], ...Object.entries(ARTE)];
   Promise.all(pendentes.map(async ([k, src]) => { imagens[k] = await carregarImagem(src); }))
-    .then(() => { if (ultimo) { assinaturaTex = ''; desenhar(ultimo); } });
+    .then(() => { if (vivo && ultimo) { assinaturaTex = ''; desenhar(ultimo); } });
 
   function quebrar(texto, largura) {
     const palavras = texto.replace(/­/g, '').split(' '), linhas = [];
@@ -186,37 +188,74 @@ export async function criar(container, op) {
 
   // ---------- Modelos 3D (Meshy) ou peças provisórias ----------
   const modelos = {};
-  try {
-    const carregador = new THREE.GLTFLoader();
-    await Promise.all(Object.entries(MODELOS).map(async ([nome, cfg]) => {
-      try {
-        const gltf = await carregador.loadAsync(cfg.arquivo);
-        const obj = gltf.scene, caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
-        const esc = cfg.altura / (tam.y || 1);
-        obj.scale.setScalar(esc);
-        const c = caixa.getCenter(new THREE.Vector3());
-        obj.position.set(-c.x * esc, -caixa.min.y * esc, -c.z * esc);
-        obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        modelos[nome] = new THREE.Group().add(obj);
-      } catch (e) { /* sem o arquivo: usa a peça provisória */ }
-    }));
-  } catch (e) { }
-
+  const carregador = new THREE.GLTFLoader();
   const sombra = o => { o.traverse(x => { if (x.isMesh) x.castShadow = true; }); return o; };
 
-  function pecaPeao(cor) {
-    if (modelos.peao) {
-      const g = modelos.peao.clone(true);
-      g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color = new THREE.Color(cor); } });
-      return g;
-    }
-    const mat = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.35, metalness: 0.1 });
-    const perfil = [[0, 0], [0.17, 0], [0.17, 0.05], [0.11, 0.09], [0.06, 0.28], [0.1, 0.31], [0.1, 0.33], [0.05, 0.36], [0, 0.36]].map(([x, y]) => new THREE.Vector2(x, y));
-    const g = new THREE.Group();
-    g.add(new THREE.Mesh(new THREE.LatheGeometry(perfil, 24), mat));
-    const cabeca = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), mat); cabeca.position.y = 0.44; g.add(cabeca);
-    return sombra(g);
+  function liberarRecursos(objetos) {
+    const geometrias = new Set(), materiais = new Set(), texturas = new Set(), imagens = new Set();
+    for (const objeto of objetos) objeto.traverse(o => {
+      if (!o.isMesh) return;
+      geometrias.add(o.geometry);
+      for (const mat of [o.material].flat()) {
+        materiais.add(mat);
+        for (const valor of Object.values(mat)) if (valor?.isTexture) texturas.add(valor);
+      }
+    });
+    geometrias.forEach(g => g.dispose());
+    materiais.forEach(m => m.dispose());
+    texturas.forEach(t => {
+      t.dispose();
+      if (t.image?.close) imagens.add(t.image);
+    });
+    imagens.forEach(imagem => imagem.close());
   }
+
+  async function carregarModelo(nome, cfg) {
+    for (const arquivo of [cfg.arquivo, cfg.legado].filter(Boolean)) {
+      if (!vivo) return;
+      let gltf;
+      try { gltf = await carregador.loadAsync(arquivo); }
+      catch (e) { continue; }
+      const obj = gltf.scene;
+      if (!vivo) { liberarRecursos(gltf.scenes); return; }
+      const caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
+      if (!(tam.y > 0)) { liberarRecursos(gltf.scenes); continue; }
+      const escala = nome === 'peao'
+        ? Math.min(cfg.altura / tam.y, 0.19 / Math.max(tam.x, tam.z))
+        : cfg.altura / tam.y;
+      const c = caixa.getCenter(new THREE.Vector3());
+      const suporte = new THREE.Group().add(obj);
+      suporte.position.set(-c.x * escala, -caixa.min.y * escala, -c.z * escala);
+      suporte.scale.setScalar(escala);
+      modelos[nome] = { modelo: sombra(new THREE.Group().add(suporte)), cenas: gltf.scenes };
+      if (nome === 'peao') {
+        for (const pe of peoes) pe.corpo.clear().add(criarCorpoPeao());
+      } else {
+        for (const [i, predio] of Object.entries(predios)) {
+          if (PECA_DO_NIVEL[predio.nivel] !== nome) continue;
+          cena.remove(predio.peca);
+          delete predios[i];
+        }
+      }
+      if (ultimo) desenhar(ultimo);
+      return;
+    }
+  }
+
+  const perfilPeao = [[0, 0], [0.08, 0], [0.08, 0.025], [0.05, 0.06], [0.035, 0.18],
+    [0.06, 0.22], [0.06, 0.24], [0, 0.25]].map(([x, y]) => new THREE.Vector2(x, y));
+  const geoCorpo = new THREE.LatheGeometry(perfilPeao, 16);
+  const geoCabeca = new THREE.SphereGeometry(0.065, 16, 12);
+  const matPeao = new THREE.MeshStandardMaterial({ color: 0xffebc7, roughness: 0.35 });
+  const provisoria = new THREE.Group();
+  const cabeca = new THREE.Mesh(geoCabeca, matPeao);
+  cabeca.position.y = 0.30;
+  provisoria.add(new THREE.Mesh(geoCorpo, matPeao), cabeca);
+  sombra(provisoria);
+  const criarCorpoPeao = () => (modelos.peao?.modelo || provisoria).clone(true);
+  const geoBase = new THREE.CylinderGeometry(0.092, 0.103, 0.045, 24);
+  const geoAnel = new THREE.RingGeometry(0.105, 0.127, 32);
+  const matAnel = new THREE.MeshBasicMaterial({ color: 0xffd34e, side: THREE.DoubleSide });
 
   const paredes = new THREE.MeshStandardMaterial({ color: 0xfff4dc, roughness: 0.8 });
   const vidro = new THREE.MeshStandardMaterial({ color: 0x8fc8e8, roughness: 0.2, metalness: 0.3 });
@@ -233,45 +272,26 @@ export async function criar(container, op) {
     const topo = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.3), new THREE.MeshStandardMaterial({ color: cor })); topo.position.y = a + 0.025; g.add(topo);
     return g;
   }
+  const prediosProvisorios = new Map();
   function pecaNivel(nivel, cor) {
     const nome = PECA_DO_NIVEL[nivel];
-    if (modelos[nome]) return modelos[nome].clone(true);
+    if (modelos[nome]) return modelos[nome].modelo.clone(true);
+    const chave = nivel + ':' + cor;
+    if (prediosProvisorios.has(chave)) return prediosProvisorios.get(chave).clone(true);
     const g = new THREE.Group();
     if (nivel === 1) g.add(casinha(cor));
     else if (nivel === 2) { const a = casinha(cor), b = casinha(cor); a.position.x = -0.15; b.position.x = 0.15; g.add(a, b); }
     else if (nivel === 3) g.add(torre(cor, 0.5));
     else if (nivel === 4) { const t = torre(cor, 0.7), a = casinha(cor, 0.16), b = casinha(cor, 0.16); a.position.x = -0.27; b.position.x = 0.27; g.add(t, a, b); }
-    return sombra(g);
+    prediosProvisorios.set(chave, sombra(g));
+    return g.clone(true);
   }
 
   // ---------- Dados ----------
-  // Faces do BoxGeometry: +x, -x, +y, -y, +z, -z
-  const FACES = [1, 6, 2, 5, 3, 4];
-  const NORMAIS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(v => new THREE.Vector3(...v));
-  const PONTOS = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
-  const matFaces = FACES.map(n => {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d'); g.fillStyle = '#fffdf1'; g.fillRect(0, 0, 128, 128);
-    g.fillStyle = n === 1 ? '#c62828' : '#12354c';
-    for (const [x, y] of PONTOS[n]) { g.beginPath(); g.arc(30 + x * 34, 30 + y * 34, 12, 0, 7); g.fill(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.4 });
-  });
-  const geoDado = new THREE.BoxGeometry(0.62, 0.62, 0.62);
-  const dados = [0, 1].map(k => {
-    const d = new THREE.Mesh(geoDado, matFaces); d.castShadow = true;
-    d.position.set(k ? 0.55 : -0.55, 0.31, 1.6); cena.add(d);
-    return { malha: d, valor: 0, alvo: new THREE.Quaternion(), giro: new THREE.Vector3() };
-  });
-  function orientar(dado, valor) {
-    const normal = NORMAIS[FACES.indexOf(valor)];
-    const q = new THREE.Quaternion().setFromUnitVectors(normal, new THREE.Vector3(0, 1, 0));
-    const giro = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - 0.5) * 0.8);
-    dado.alvo.copy(giro.multiply(q));
-  }
+  const dados = criarDados(cena, movimentoReduzido);
 
   // ---------- Estado visual ----------
-  const peoes = [];          // {peca, anel, de, para, t0, cor}
+  const peoes = [];
   const predios = {};        // casa -> {nivel, dono, peca}
 
   function posicaoPeao(info, j) {
@@ -292,22 +312,47 @@ export async function criar(container, op) {
     const ass = JSON.stringify([info.owners, info.mortgages, info.eventoGrupo, info.cores]);
     if (ass !== assinaturaTex) { assinaturaTex = ass; pintarTampo(info); }
 
+    precisaRenderizar = true;
+    const agora = performance.now();
+
     // Peões
     info.jogadores.forEach((p, j) => {
       if (!peoes[j]) {
-        const peca = pecaPeao(info.cores[j]);
-        const anel = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.22, 32), new THREE.MeshBasicMaterial({ color: 0xffd34e, transparent: true, opacity: 0.9 }));
-        anel.rotation.x = -Math.PI / 2; anel.position.y = 0.01;
-        const g = new THREE.Group().add(peca, anel);
-        const pos = posicaoPeao(info, j); g.position.copy(pos);
-        cena.add(g); peoes[j] = { g, anel, de: pos.clone(), para: pos.clone(), t0: 0 };
+        const corpo = new THREE.Group().add(criarCorpoPeao());
+        corpo.position.y = 0.045;
+        const base = new THREE.Mesh(geoBase, new THREE.MeshStandardMaterial({
+          color: info.cores[j], roughness: 0.29, metalness: 0.08,
+        }));
+        base.castShadow = true;
+        base.position.y = 0.0225;
+        const anel = new THREE.Mesh(geoAnel, matAnel);
+        anel.rotation.x = -Math.PI / 2;
+        anel.position.y = 0.006;
+        const g = new THREE.Group().add(corpo, base, anel);
+        const pos = posicaoPeao(info, j);
+        g.position.copy(pos);
+        cena.add(g);
+        peoes[j] = { g, anel, corpo, casa: p.pos, de: pos.clone(), para: pos.clone(), t0: null, giroDe: 0, giroPara: 0, altura: 0 };
       }
       const pe = peoes[j];
       pe.g.visible = !p.dead;
       pe.anel.visible = j === info.vez;
       if (p.dead) return;
       const alvo = posicaoPeao(info, j);
-      if (!alvo.equals(pe.para)) { pe.de.copy(pe.g.position); pe.de.y = 0; pe.para.copy(alvo); pe.t0 = performance.now(); }
+      if (alvo.equals(pe.para)) return;
+      const andou = p.pos !== pe.casa;
+      const de = pe.g.position;
+      pe.de.copy(de);
+      pe.para.copy(alvo);
+      pe.giroDe = pe.g.rotation.y;
+      if (andou) {
+        const direcao = Math.atan2(alvo.x - de.x, alvo.z - de.z);
+        const diferenca = direcao - pe.giroDe;
+        pe.giroPara = pe.giroDe + Math.atan2(Math.sin(diferenca), Math.cos(diferenca));
+      }
+      pe.altura = andou ? 0.19 : 0;
+      pe.casa = p.pos;
+      pe.t0 = agora;
     });
 
     // Prédios
@@ -329,14 +374,7 @@ export async function criar(container, op) {
     trilhaPlacas.forEach((m, k) => { const i = info.trilha[info.trilha.length - 1 - k]; if (i === undefined || i === info.atual) m.visible = false; else pos(m, i); });
     pos(moldura, info.selecionado); moldura.position.y = 0.006;
 
-    // Dados
-    if (info.rolando) {
-      rolando = true;
-      dados.forEach(d => d.giro.set(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7));
-    } else {
-      rolando = false;
-      info.dados.forEach((v, k) => { if (dados[k].valor !== v) { dados[k].valor = v; orientar(dados[k], v); } });
-    }
+    dados.sincronizar(info.dados, info.rolando, info.rapido, agora);
   }
 
   // ---------- Toque numa casa ----------
@@ -356,12 +394,16 @@ export async function criar(container, op) {
   };
   renderer.domElement.addEventListener('pointerdown', aoBaixar);
   renderer.domElement.addEventListener('pointerup', aoSoltar);
+  const perdeuContexto = () => aoPerderContexto();
+  renderer.domElement.addEventListener('webglcontextlost', perdeuContexto);
+  controles.addEventListener('change', () => { precisaRenderizar = true; });
 
   // ---------- Tamanho e laço de desenho ----------
   const ajustar = () => {
     const w = container.clientWidth || 300, h = container.clientHeight || w;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     if (!enquadrado) enquadrar();
+    precisaRenderizar = true;
   };
   // Afasta ou aproxima a câmera até os 4 cantos do tabuleiro caberem na tela (só na primeira vez)
   let enquadrado = false;
@@ -375,38 +417,38 @@ export async function criar(container, op) {
       const cabe = cantos.every(c => { const p = c.clone().project(camera); return Math.abs(p.x) <= 0.96 && Math.abs(p.y) <= 0.94; });
       if (cabe) hi = d; else lo = d;
     }
+    controles.maxDistance = Math.max(24, hi);
     camera.position.copy(controles.target).addScaledVector(dir, hi);
     controles.update();
     enquadrado = container.clientWidth > 0;
   }
   const observador = new ResizeObserver(ajustar); observador.observe(container); ajustar();
 
-  let quadro = 0, antes = performance.now(), vivo = true;
-  const PULO = movimentoReduzido ? 1 : 130;
+  let quadro = 0;
   function laco(agora) {
-    if (!vivo) return;
     quadro = requestAnimationFrame(laco);
-    const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
     if (document.hidden) return;
     controles.update();
+    const duracao = movimentoReduzido ? 1 : ultimo?.rapido ? 43 : 134;
     for (const pe of peoes) {
-      if (!pe) continue;
-      const t = Math.min(1, (agora - pe.t0) / PULO);
-      pe.g.position.lerpVectors(pe.de, pe.para, t);
-      pe.g.position.y = movimentoReduzido ? 0 : Math.sin(t * Math.PI) * 0.35;
+      if (pe.t0 === null || !pe.g.visible) continue;
+      const t = Math.max(0, Math.min(1, (agora - pe.t0) / duracao));
+      const suave = t * t * (3 - 2 * t);
+      pe.g.position.lerpVectors(pe.de, pe.para, suave);
+      if (!movimentoReduzido && t < 1) pe.g.position.y += Math.sin(Math.PI * t) * pe.altura;
+      pe.g.rotation.y = pe.giroDe + (pe.giroPara - pe.giroDe) * suave;
+      if (t === 1) pe.t0 = null;
+      precisaRenderizar = true;
     }
-    for (const d of dados) {
-      if (rolando) {
-        d.malha.rotation.x += d.giro.x * dt; d.malha.rotation.y += d.giro.y * dt; d.malha.rotation.z += d.giro.z * dt;
-        d.malha.position.y = 0.31 + Math.abs(Math.sin(agora / 90 + d.giro.x)) * 0.35;
-      } else {
-        d.malha.quaternion.slerp(d.alvo, Math.min(1, dt * 12));
-        d.malha.position.y += (0.31 - d.malha.position.y) * Math.min(1, dt * 12);
-      }
+    if (dados.animar(agora)) precisaRenderizar = true;
+    if (precisaRenderizar) {
+      renderer.render(cena, camera);
+      precisaRenderizar = false;
     }
-    renderer.render(cena, camera);
   }
   quadro = requestAnimationFrame(laco);
+
+  for (const [nome, cfg] of Object.entries(MODELOS)) carregarModelo(nome, cfg);
 
   return {
     desenhar,
@@ -415,7 +457,14 @@ export async function criar(container, op) {
       vivo = false; cancelAnimationFrame(quadro); observador.disconnect(); controles.dispose();
       renderer.domElement.removeEventListener('pointerdown', aoBaixar);
       renderer.domElement.removeEventListener('pointerup', aoSoltar);
-      renderer.dispose(); renderer.domElement.remove();
+      renderer.domElement.removeEventListener('webglcontextlost', perdeuContexto);
+      liberarRecursos([cena, provisoria, ...prediosProvisorios.values(),
+        ...Object.values(modelos).flatMap(({ cenas }) => cenas)]);
+      geoBase.dispose(); geoAnel.dispose(); matAnel.dispose();
+      paredes.dispose(); vidro.dispose();
+      renderer.dispose();
+      if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
+      renderer.domElement.remove();
     },
   };
 }
