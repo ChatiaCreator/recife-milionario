@@ -1,0 +1,27 @@
+# Recife Milionário — instruções para o Claude
+
+Responda sempre em português do Brasil. O dono do projeto não é programador: explique em linguagem simples.
+
+## Divisão de trabalho (combinada com o dono do projeto)
+
+| Quem | Arquivos | Responsabilidade |
+|---|---|---|
+| **GPT** | `css/estilo.css` e `img/` | Visual: cores, fontes, layout, animações em CSS, ilustrações, logo, fundos, modelos 3D (Meshy) |
+| **Claude** | `js/`, `testes/`, estrutura do `index.html` | Programação: regras, bots, multiplayer, salvar partida, testes, balanceamento, integração das imagens e dos modelos 3D |
+
+Regras do combinado:
+- **Não altere `css/estilo.css` nem as imagens de `img/`** por conta própria. Se uma mudança de programação precisar de estilo novo, crie o elemento com classes claras e entregue ao dono a lista de classes para o GPT estilizar. Uma regra de CSS mínima só para funcionar é aceitável, desde que você avise.
+- **Mantenha estáveis os nomes de classes e IDs** que o CSS usa (`.tile`, `.player`, `.board`, `#guide`, `#auction`, `#offer`, `#purchase`, `.actions` etc.). Se precisar mudar um, avise o dono para repassar ao GPT.
+- **Imagens novas em `img/`:** ligue cada uma à casa certa (`ARTE` em `js/interface.js`) e tire o emoji provisório (`EMOJI`) daquela casa.
+- **Antes de começar uma tarefa,** traga a versão mais nova do `main`: o dono pode ter subido mudanças do GPT pela interface do GitHub.
+
+## Estrutura
+
+- `js/regras.js`: todas as regras; nada de DOM. `aplicarAcao(estado, acao)` e `quemJoga(estado)`. Roda no navegador e no Node, para o servidor do multiplayer.
+- `js/bots.js`: `Bots.decidir(estado, id)` devolve uma ação.
+- `js/interface.js`: desenha o estado e envia ações. `EU` é o jogador deste aparelho.
+- `testes/simular.js`: `node testes/simular.js 200 4` simula partidas. Rode após mudar regras ou bots; a estratégia "só leilão" não pode vencer mais que o justo.
+
+## Roteiro
+
+V0.5 multiplayer (PartyKit/Cloudflare rodando `regras.js` no servidor) → V0.6 modelos 3D do Meshy → V0.7 câmera e animações → V0.8 locutor e efeitos sonoros → V0.9 testes e balanceamento → V1.0 lançamento.
