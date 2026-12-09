@@ -5,7 +5,7 @@ Cada arquivo que existir substitui a peça provisória. O que faltar continua pr
 
 | Arquivo | O que é | Quando aparece |
 |---|---|---|
-| `peao.glb` | Peão do jogador | Sempre. O jogo pinta com a cor de cada jogador, então faça o peão **claro (branco ou cinza)**. |
+| `peao.glb` | Peão do jogador | Caminho legado. O [mascote](../models/tokens/README.md) tem prioridade. A cor do assento aparece só na base. |
 | `casa.glb` | Uma casinha | Imóvel no nível 1 (Casa) |
 | `sobrado.glb` | Sobrado de 2 andares | Nível 2 (Sobrado) |
 | `edificio.glb` | Prédio de apartamentos | Nível 3 (Edifício) |
