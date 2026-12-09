@@ -23,8 +23,9 @@ const MODELOS = {
 const PECA_DO_NIVEL = [null, 'casa', 'sobrado', 'edificio', 'complexo'];
 
 const LADO = 11.4;             // tabuleiro de 11 casas + moldura
-const TEX = 2048;              // resolução da textura do tampo
-const PPU = TEX / LADO;        // pixels da textura por unidade
+// O desenho das casas é feito numa "escala de referência" (PPU) e ampliado para cada faixa do tabuleiro
+const TEX = 2048;              // tamanho de referência do tampo inteiro
+const PPU = TEX / LADO;        // pixels por unidade na escala de referência
 
 // Coluna/linha (1..11) da casa i — mesma conta do tabuleiro 2D
 const coluna = i => i <= 10 ? 11 - i : i <= 20 ? 1 : i <= 30 ? i - 19 : 11;
@@ -64,7 +65,8 @@ export async function criar(container, op) {
 
   const cena = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-  camera.position.set(0, 12.2, 8.4);
+  // Celular: câmera mais de cima (tabuleiro menos "deitado", casas maiores na tela)
+  camera.position.set(0, 12.2, leve ? 5.4 : 8.4);
 
   cena.add(new THREE.HemisphereLight(0xfff6e0, 0x284860, 1.6));
   const sol = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -79,22 +81,41 @@ export async function criar(container, op) {
   Object.assign(controles, { enableDamping: true, enablePan: false, minDistance: 6, maxDistance: 24, maxPolarAngle: 1.2, minPolarAngle: 0.15 });
   controles.target.set(0, 0, 0.45); controles.update();
 
-  // ---------- Tampo do tabuleiro (textura desenhada num canvas 2D) ----------
-  const tela = document.createElement('canvas'); tela.width = tela.height = TEX;
-  const ctx = tela.getContext('2d');
-  const textura = new THREE.CanvasTexture(tela);
-  textura.colorSpace = THREE.SRGBColorSpace;
-  textura.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  // ---------- Tampo do tabuleiro ----------
+  // Nítido no celular: as casas ficam em 4 faixas com textura própria (cerca de 360 px por casa,
+  // o dobro de antes) e a ilustração do centro tem a sua, sem ser reduzida junto com as casas.
+  const maxAniso = Math.min(leve ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
   const madeira = new THREE.MeshStandardMaterial({ color: 0x9b6525, roughness: 0.7 });
   const tampo = new THREE.Mesh(new THREE.BoxGeometry(LADO, 0.3, LADO),
-    [madeira, madeira, new THREE.MeshStandardMaterial({ map: textura, roughness: 0.85 }), madeira, madeira, madeira]);
+    [madeira, madeira, new THREE.MeshStandardMaterial({ color: 0xc99a45, roughness: 0.8 }), madeira, madeira, madeira]);
   tampo.position.y = -0.15; tampo.receiveShadow = true;
   cena.add(tampo);
+
+  function superficie(x0, x1, z0, z1, ppu) {
+    const tela = document.createElement('canvas');
+    tela.width = Math.round((x1 - x0) * ppu); tela.height = Math.round((z1 - z0) * ppu);
+    const tex = new THREE.CanvasTexture(tela);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
+    m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.002, (z0 + z1) / 2); m.receiveShadow = true;
+    cena.add(m);
+    return { tela, ctx: tela.getContext('2d'), tex, x0, z0, ppu };
+  }
+  const PPU_FAIXA = Math.min(360, Math.floor(renderer.capabilities.maxTextureSize / LADO));
+  const B = LADO / 2, I = 4.5;   // borda externa e borda interna da fileira de casas
+  const faixas = [
+    superficie(-B, B, I, B, PPU_FAIXA),    // embaixo (Partida → Delegacia)
+    superficie(-B, B, -B, -I, PPU_FAIXA),  // em cima
+    superficie(-B, -I, -I, I, PPU_FAIXA),  // esquerda
+    superficie(I, B, -I, I, PPU_FAIXA),    // direita
+  ];
+  const centro = superficie(-I, I, -I, I, 2048 / 9);
+  let ctx = faixas[0].ctx;
 
   const imagens = {};
   const pendentes = [['cidade', 'img/cidade.webp'], ['logo', 'img/logo.webp'], ...Object.entries(ARTE)];
   Promise.all(pendentes.map(async ([k, src]) => { imagens[k] = await carregarImagem(src); }))
-    .then(() => { if (ultimo) { assinaturaTex = ''; desenhar(ultimo); } });
+    .then(() => { pintarCentro(); if (ultimo) { assinaturaTex = ''; desenhar(ultimo); } });
 
   function quebrar(texto, largura) {
     const palavras = texto.replace(/­/g, '').split(' '), linhas = [];
@@ -107,26 +128,46 @@ export async function criar(container, op) {
     return linhas;
   }
 
-  function pintarTampo(info) {
-    const s = PPU;
-    ctx.fillStyle = '#c99a45'; ctx.fillRect(0, 0, TEX, TEX);
-    // Centro: cidade + logo
-    const c0 = (0.2 + 1) * s, cl = 9 * s;
+  function pintarCentro() {
+    const g = centro.ctx, cl = centro.tela.width;
     if (imagens.cidade) {
       const im = imagens.cidade, esc = Math.max(cl / im.width, cl / im.height);
-      ctx.save(); ctx.beginPath(); ctx.rect(c0, c0, cl, cl); ctx.clip();
-      ctx.drawImage(im, c0 + (cl - im.width * esc) / 2, c0 + (cl - im.height * esc) / 2, im.width * esc, im.height * esc);
-      ctx.fillStyle = '#052c4340'; ctx.fillRect(c0, c0, cl, cl); ctx.restore();
-    } else { ctx.fillStyle = '#1c5a7a'; ctx.fillRect(c0, c0, cl, cl); }
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(im, (cl - im.width * esc) / 2, (cl - im.height * esc) / 2, im.width * esc, im.height * esc);
+      g.fillStyle = '#052c4340'; g.fillRect(0, 0, cl, cl);
+    } else { g.fillStyle = '#1c5a7a'; g.fillRect(0, 0, cl, cl); }
     if (imagens.logo) {
       const im = imagens.logo, w = cl * 0.55, h = w * im.height / im.width;
-      ctx.drawImage(im, c0 + (cl - w) / 2, c0 + cl * 0.08, w, h);
+      g.drawImage(im, (cl - w) / 2, cl * 0.08, w, h);
     }
+    centro.tex.needsUpdate = true;
+  }
+  pintarCentro();
+
+  function pintarTampo(info) {
+    for (const f of faixas) {
+      ctx = f.ctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#c99a45'; ctx.fillRect(0, 0, f.tela.width, f.tela.height);
+      const k = f.ppu / PPU;   // desenha na escala de referência, ampliado para esta faixa
+      ctx.setTransform(k, 0, 0, k, -(f.x0 + B) * f.ppu, -(f.z0 + B) * f.ppu);
+      pintarCasas(info, i => { const c = centroCasa(i); return c.x > f.x0 && c.x < f.x0 + f.tela.width / f.ppu && c.z > f.z0 && c.z < f.z0 + f.tela.height / f.ppu; });
+      f.tex.needsUpdate = true;
+    }
+  }
+
+  function pintarCasas(info, nesta) {
+    const s = PPU;
     // Casas
     NOMES.forEach((nome, i) => {
+      if (!nesta(i)) return;
       const cx = (coluna(i) - 0.5 + 0.2) * s, cy = (linha(i) - 0.5 + 0.2) * s, m = s * 0.48;
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(giroTexto(i));
-      ctx.fillStyle = '#fbf0d6'; ctx.fillRect(-m, -m, 2 * m, 2 * m);
+      // Casa com relevo: cantos arredondados, degradê e borda (como no tabuleiro 2D)
+      const contorno = () => { ctx.beginPath(); ctx.roundRect(-m, -m, 2 * m, 2 * m, 9); };
+      contorno(); ctx.clip();
+      const fundo = ctx.createLinearGradient(-m, -m, m, m); fundo.addColorStop(0, '#fff8e6'); fundo.addColorStop(1, '#e8d3ac');
+      ctx.fillStyle = fundo; ctx.fillRect(-m, -m, 2 * m, 2 * m);
       const p = PROPS[i];
       let topo = -m + 6;
       if (p && i % 10) {
@@ -139,16 +180,16 @@ export async function criar(container, op) {
       if (info.eventoGrupo !== null && p && p.group === info.eventoGrupo) { ctx.fillStyle = '#ffd54a55'; ctx.fillRect(-m, -m, 2 * m, 2 * m); }
       ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#142e40';
       // Nome
-      let fonte = 21; ctx.font = '800 ' + fonte + 'px system-ui,sans-serif';
+      let fonte = 29; ctx.font = '800 ' + fonte + 'px system-ui,sans-serif';
       let linhas = quebrar(rotulo(i), 2 * m - 10);
-      while ((linhas.length > 3 || linhas.some(l => ctx.measureText(l).width > 2 * m - 6)) && fonte > 13) {
+      while ((linhas.length > 2 || linhas.some(l => ctx.measureText(l).width > 2 * m - 6)) && fonte > 15) {
         fonte--; ctx.font = '800 ' + fonte + 'px system-ui,sans-serif'; linhas = quebrar(rotulo(i), 2 * m - 10);
       }
       linhas.forEach((l, k) => ctx.fillText(l, 0, topo + k * fonte * 1.05));
       let y = topo + linhas.length * fonte * 1.05 + 4;
       // Ilustração, emoji ou símbolo
       const im = imagens[i];
-      const fim = p ? m - 30 : m - 6;
+      const fim = p ? m - 36 : m - 6;
       if (im) {
         const h = Math.max(20, fim - y - 4), w = 2 * m - 12, esc = Math.max(w / im.width, h / im.height);
         ctx.save(); ctx.beginPath(); ctx.rect(-w / 2, y, w, h); ctx.clip();
@@ -160,15 +201,15 @@ export async function criar(container, op) {
       }
       // Preço / situação
       if (p) {
-        ctx.font = '700 19px system-ui,sans-serif'; ctx.fillStyle = '#4c4a38';
-        ctx.fillText(info.mortgages[i] ? 'Hipoteca' : p.price + ' mil', 0, m - 26);
+        ctx.font = '800 25px system-ui,sans-serif'; ctx.fillStyle = '#3d3a2c';
+        ctx.fillText(info.mortgages[i] ? 'Hipoteca' : p.price + ' mil', 0, m - 32);
       }
       if (info.mortgages[i]) { ctx.fillStyle = '#33333366'; ctx.fillRect(-m, -m, 2 * m, 2 * m); }
       const dono = info.owners[i];
-      if (dono !== undefined) { ctx.strokeStyle = info.cores[dono]; ctx.lineWidth = 9; ctx.strokeRect(-m + 4.5, -m + 4.5, 2 * m - 9, 2 * m - 9); }
+      contorno(); ctx.lineWidth = 5; ctx.strokeStyle = '#9c7a4266'; ctx.stroke();   // borda em relevo
+      if (dono !== undefined) { contorno(); ctx.strokeStyle = info.cores[dono]; ctx.lineWidth = 16; ctx.stroke(); }
       ctx.restore();
     });
-    textura.needsUpdate = true;
   }
 
   // ---------- Destaques sobre as casas ----------
