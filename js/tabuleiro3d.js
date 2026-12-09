@@ -566,10 +566,12 @@ export async function criar(container, op) {
   const ajustar = () => {
     const w = container.clientWidth || 300, h = container.clientHeight || w;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    if (!enquadrado) enquadrar();
+    if (!mexeu) enquadrar();
   };
-  // Afasta ou aproxima a câmera até os 4 cantos do tabuleiro caberem na tela (só na primeira vez)
-  let enquadrado = false;
+  // Afasta ou aproxima a câmera até os 4 cantos do tabuleiro caberem na tela.
+  // Refaz ao girar o celular (retrato/paisagem), até a pessoa mexer na câmera com o dedo.
+  let mexeu = false;
+  controles.addEventListener('start', () => { mexeu = true; });
   function enquadrar() {
     const dir = camera.position.clone().sub(controles.target).normalize();
     const cantos = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3(x * LADO / 2, 0, z * LADO / 2));
@@ -582,7 +584,6 @@ export async function criar(container, op) {
     }
     camera.position.copy(controles.target).addScaledVector(dir, hi);
     controles.update();
-    enquadrado = container.clientWidth > 0;
   }
   const observador = new ResizeObserver(ajustar); observador.observe(container); ajustar();
 
@@ -612,6 +613,8 @@ export async function criar(container, op) {
       return melhor;
     }),
     depurar: { camera, controles },
+    // Para os testes: os 4 cantos do tabuleiro aparecem na tela?
+    cantosNaTela: () => [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([x, z]) => { const p = new THREE.Vector3(x * LADO / 2, 0, z * LADO / 2).project(camera); return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1; }),
     desempenho: () => ({ triangulos: renderer.info.render.triangles, chamadas: renderer.info.render.calls, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
     destruir() {
       vivo = false; cancelAnimationFrame(quadro); observador.disconnect(); controles.dispose();
