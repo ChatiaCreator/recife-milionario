@@ -16,9 +16,10 @@ Para jogar, abra o `index.html` pelo GitHub Pages ou num servidor local. As imag
 | `js/rede.js` | Conexão entre os celulares (criar sala, entrar, reconectar, sinal de vida). |
 | `js/vendor/peerjs.min.js` | Biblioteca PeerJS 1.5.5 (licença MIT em `peerjs.LICENSE`). |
 | `js/tabuleiro3d.js` | Tabuleiro 3D (V0.6). Só desenha; é baixado apenas quando a pessoa toca em "Ver em 3D". |
-| `js/vendor/three-0.187.min.js` | three.js 0.187 com GLTFLoader e OrbitControls (licença MIT em `three.LICENSE`). |
-| `modelos/` | Modelos 3D `.glb` do Meshy (opcionais). Veja `modelos/LEIA-ME.md`. |
+| `js/vendor/three-0.187-r2.min.js` | three.js 0.187 com GLTFLoader, OrbitControls e RoundedBoxGeometry (licença MIT em `three.LICENSE`). |
+| `models/` | Modelos 3D `.glb` (Meshy), por tipo: `tokens/`, `buildings/`… Veja `models/LEIA-ME.md`. |
 | `img/` | Ilustrações (antes ficavam embutidas no HTML em base64) |
+| `testes/navegador/lote01-3d.js` | Teste no navegador: 36 combinações dos dados, partidas de 2 a 8 jogadores, peões no 3D |
 | `testes/simular.js` | Simula centenas de partidas para testar regras e balanceamento |
 
 ## Testar o balanceamento
@@ -56,6 +57,14 @@ Isso mostra, para cada modo, a média de rodadas, falências, construções e tr
 - O 3D (cerca de 200 KB compactado) só é baixado quando a pessoa liga. Quem joga em 2D não baixa nada a mais.
 - Arraste para girar a câmera e use pinça ou roda do mouse para o zoom. Toque numa casa para ver os detalhes.
 - Peças provisórias feitas em código: peões, casas (nível 1), sobrados (2), edifícios (3) e complexos (4). O telhado tem a cor do dono.
-- Quando os arquivos `.glb` do Meshy forem colocados em `modelos/`, eles substituem as peças provisórias sozinhos.
+- Quando os arquivos `.glb` do Meshy forem colocados em `models/`, eles substituem as peças provisórias sozinhos.
 - Se o aparelho não tiver 3D (WebGL), aparece um aviso e o jogo continua em 2D.
 - O 3D não funciona abrindo o `index.html` direto do computador (`file://`); funciona no GitHub Pages ou num servidor local.
+
+## Lote 01: dados e peões 3D
+
+- **Dados em código:** marfim, cantos arredondados, pontos pretos, verniz brilhante. São lançados, quicam três vezes, se esbarram e param **exatamente** nas faces sorteadas pelo jogo, que mostra o total ("= 8"). Faces opostas: 1/6, 2/5 e 3/4. A animação só mostra o resultado; o sorteio continua o mesmo de antes. Duração: 1,7 s (0,8 s com bots rápidos; instantânea com "reduzir movimento" no aparelho).
+- **Peão oficial (Meshy):** o mascote folião (`models/tokens/foliao.glb`) sobre uma base brilhante com friso dourado, nas 8 cores dos jogadores. Mesma geometria e textura para todos; só a cor da base muda.
+- **Movimento:** casa a casa, com um pulinho; o peão olha para onde anda e, parado, vira para a câmera. A casa de destino pisca em dourado e o jogador da vez tem um brilho dourado na base. Peões juntos se espalham pela casa e ficam menores quando são muitos.
+- **Celular:** sem sombras projetadas (ficam as sombras de contato, que são leves) e menos pixels.
+- O mascote é baixado **depois** que o tabuleiro aparece; enquanto isso, aparece o peão provisório.

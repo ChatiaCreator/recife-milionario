@@ -9,16 +9,16 @@
  * Peças provisórias são feitas em código. Se existirem os arquivos de MODELOS
  * (feitos no Meshy), eles substituem as peças provisórias automaticamente.
  */
-import * as THREE from './vendor/three-0.187.min.js';
+import * as THREE from './vendor/three-0.187-r2.min.js';
 
-// Modelos 3D opcionais (.glb). Arquivo ausente = peça provisória feita em código.
-// Altura de cada peça em "casas" do tabuleiro (1 = largura de uma casa).
+// Modelos 3D (.glb) — carregados aos poucos, depois que o tabuleiro já apareceu.
+// Arquivo ausente = peça provisória feita em código. `altura` em "casas" (1 = largura de uma casa).
 const MODELOS = {
-  peao: { arquivo: 'modelos/peao.glb', altura: 0.55 },
-  casa: { arquivo: 'modelos/casa.glb', altura: 0.28 },       // nível 1 (Casa)
-  sobrado: { arquivo: 'modelos/sobrado.glb', altura: 0.36 }, // nível 2 (Sobrado)
-  edificio: { arquivo: 'modelos/edificio.glb', altura: 0.55 }, // nível 3 (Edifício)
-  complexo: { arquivo: 'modelos/complexo.glb', altura: 0.75 }, // nível 4 (Complexo)
+  foliao: { arquivo: 'models/tokens/foliao.glb', altura: 0.56 },          // mascote dos peões (Meshy)
+  casa: { arquivo: 'models/buildings/casa.glb', altura: 0.28 },          // nível 1 (Casa)
+  sobrado: { arquivo: 'models/buildings/sobrado.glb', altura: 0.36 },    // nível 2 (Sobrado)
+  edificio: { arquivo: 'models/buildings/edificio.glb', altura: 0.55 },  // nível 3 (Edifício)
+  complexo: { arquivo: 'models/buildings/complexo.glb', altura: 0.75 },  // nível 4 (Complexo)
 };
 const PECA_DO_NIVEL = [null, 'casa', 'sobrado', 'edificio', 'complexo'];
 
@@ -47,13 +47,15 @@ function carregarImagem(src) {
 
 export async function criar(container, op) {
   const { NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, rotulo, aoTocarCasa } = op;
-  let assinaturaTex = '', ultimo = null, rolando = false;
+  let assinaturaTex = '', ultimo = null, vivo = true;
   const movimentoReduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- Cena ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true;
+  // Celular: menos pixels e sem sombras projetadas (ficam as sombras de contato, que são leves)
+  const leve = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, leve ? 1.5 : 2));
+  renderer.shadowMap.enabled = !leve;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.className = 'board3d-canvas';
@@ -184,39 +186,54 @@ export async function criar(container, op) {
     m.rotation.x = -Math.PI / 2; m.visible = false; cena.add(m); return m;
   })();
 
+  const destaqueDestino = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'); g.strokeStyle = '#ffd34e'; g.lineWidth = 10; g.strokeRect(5, 5, 54, 54);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.visible = false; cena.add(m); return m;
+  })();
+
+  // Textura redonda e esfumada: sombra de contato (preta) e brilho do jogador da vez (dourado)
+  function texturaRedonda(cor, miolo) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, cor + 'ff'); gr.addColorStop(miolo, cor + 'aa'); gr.addColorStop(1, cor + '00');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+  const matSombra = new THREE.MeshBasicMaterial({ map: texturaRedonda('#000000', 0.45), transparent: true, opacity: 0.45, depthWrite: false });
+  const geoSombra = new THREE.PlaneGeometry(1, 1);
+  function sombraContato(tam) {
+    const m = new THREE.Mesh(geoSombra, matSombra); m.rotation.x = -Math.PI / 2; m.scale.setScalar(tam); m.renderOrder = 1; return m;
+  }
+
   // ---------- Modelos 3D (Meshy) ou peças provisórias ----------
   const modelos = {};
-  try {
-    const carregador = new THREE.GLTFLoader();
-    await Promise.all(Object.entries(MODELOS).map(async ([nome, cfg]) => {
-      try {
-        const gltf = await carregador.loadAsync(cfg.arquivo);
-        const obj = gltf.scene, caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
-        const esc = cfg.altura / (tam.y || 1);
-        obj.scale.setScalar(esc);
-        const c = caixa.getCenter(new THREE.Vector3());
-        obj.position.set(-c.x * esc, -caixa.min.y * esc, -c.z * esc);
-        obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        modelos[nome] = new THREE.Group().add(obj);
-      } catch (e) { /* sem o arquivo: usa a peça provisória */ }
-    }));
-  } catch (e) { }
+  const sombra = o => { o.traverse(x => { if (x.isMesh) { x.castShadow = true; } }); return o; };
 
-  const sombra = o => { o.traverse(x => { if (x.isMesh) x.castShadow = true; }); return o; };
+  // Base dos peões: a mesma geometria para todos; só o material (cor) muda
+  const R_BASE = 0.19, A_BASE = 0.07;
+  const geoBase = new THREE.LatheGeometry([[0, 0], [0.165, 0], [0.183, 0.006], [0.19, 0.02], [0.19, 0.046], [0.184, 0.06], [0.17, 0.068], [0.15, A_BASE], [0, A_BASE]].map(([x, y]) => new THREE.Vector2(x, y)), 40);
+  const geoFriso = new THREE.TorusGeometry(0.188, 0.008, 8, 48); // friso dourado na borda
+  const matFriso = new THREE.MeshStandardMaterial({ color: 0xf4c24a, metalness: 0.8, roughness: 0.3 });
+  const matBases = {};
+  const matBase = cor => matBases[cor] || (matBases[cor] = new THREE.MeshPhysicalMaterial({ color: cor, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12 }));
+  const matBrilho = new THREE.MeshBasicMaterial({ map: texturaRedonda('#ffcf40', 0.35), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const brilho = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.78), matBrilho);
+  brilho.rotation.x = -Math.PI / 2; brilho.position.y = 0.004; brilho.visible = false;
 
-  function pecaPeao(cor) {
-    if (modelos.peao) {
-      const g = modelos.peao.clone(true);
-      g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color = new THREE.Color(cor); } });
-      return g;
-    }
+  // Figura provisória (enquanto o foliao.glb não existe ou não carregou)
+  const perfilProvisorio = [[0, 0], [0.12, 0], [0.11, 0.04], [0.06, 0.2], [0.09, 0.23], [0.09, 0.25], [0.045, 0.27], [0, 0.27]].map(([x, y]) => new THREE.Vector2(x, y));
+  const geoCorpo = new THREE.LatheGeometry(perfilProvisorio, 24), geoCabeca = new THREE.SphereGeometry(0.085, 20, 14);
+  function figuraProvisoria(cor) {
     const mat = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.35, metalness: 0.1 });
-    const perfil = [[0, 0], [0.17, 0], [0.17, 0.05], [0.11, 0.09], [0.06, 0.28], [0.1, 0.31], [0.1, 0.33], [0.05, 0.36], [0, 0.36]].map(([x, y]) => new THREE.Vector2(x, y));
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(new THREE.LatheGeometry(perfil, 24), mat));
-    const cabeca = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), mat); cabeca.position.y = 0.44; g.add(cabeca);
+    g.add(new THREE.Mesh(geoCorpo, mat));
+    const cabeca = new THREE.Mesh(geoCabeca, mat); cabeca.position.y = 0.34; g.add(cabeca);
     return sombra(g);
   }
+  // O mascote é o mesmo para todos (clone compartilha geometria e texturas)
+  const figura = cor => modelos.foliao ? modelos.foliao.clone(true) : figuraProvisoria(cor);
 
   const paredes = new THREE.MeshStandardMaterial({ color: 0xfff4dc, roughness: 0.8 });
   const vidro = new THREE.MeshStandardMaterial({ color: 0x8fc8e8, roughness: 0.2, metalness: 0.3 });
@@ -244,45 +261,168 @@ export async function criar(container, op) {
     return sombra(g);
   }
 
-  // ---------- Dados ----------
-  // Faces do BoxGeometry: +x, -x, +y, -y, +z, -z
+  // Carregamento progressivo: o tabuleiro aparece na hora; cada modelo entra quando termina de baixar
+  const carregador = new THREE.GLTFLoader();
+  for (const [nome, cfg] of Object.entries(MODELOS)) {
+    carregador.loadAsync(cfg.arquivo).then(gltf => {
+      if (!vivo) return;
+      const obj = gltf.scene, caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
+      const esc = cfg.altura / (tam.y || 1), c = caixa.getCenter(new THREE.Vector3());
+      obj.scale.setScalar(esc);
+      obj.position.set(-c.x * esc, -caixa.min.y * esc, -c.z * esc);
+      obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      modelos[nome] = new THREE.Group().add(obj);
+      if (nome === 'foliao') peoes.forEach((pe, j) => pe && trocarFigura(pe, j));
+      else for (const i in predios) { cena.remove(predios[i].peca); delete predios[i]; }
+      if (ultimo) desenhar(ultimo);
+    }).catch(() => { /* sem o arquivo: continua a peça provisória */ });
+  }
+
+  // ---------- Dados (feitos em código) ----------
+  // Faces do cubo: +x, -x, +y, -y, +z, -z. Opostas somam 7: 1/6, 2/5, 3/4.
   const FACES = [1, 6, 2, 5, 3, 4];
   const NORMAIS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(v => new THREE.Vector3(...v));
   const PONTOS = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
+  const LADO_DADO = 0.74, CIMA = new THREE.Vector3(0, 1, 0);
   const matFaces = FACES.map(n => {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d'); g.fillStyle = '#fffdf1'; g.fillRect(0, 0, 128, 128);
-    g.fillStyle = n === 1 ? '#c62828' : '#12354c';
-    for (const [x, y] of PONTOS[n]) { g.beginPath(); g.arc(30 + x * 34, 30 + y * 34, 12, 0, 7); g.fill(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.4 });
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fbf4e2'; g.fillRect(0, 0, 256, 256);              // marfim
+    for (const [x, y] of PONTOS[n]) {
+      const cx = 64 + x * 64, cy = 64 + y * 64, r = n === 1 ? 30 : 22;
+      g.fillStyle = '#e6dcc4'; g.beginPath(); g.arc(cx, cy + 2, r + 3, 0, 7); g.fill();   // borda rebaixada
+      const gr = g.createRadialGradient(cx - r * 0.3, cy - r * 0.3, 1, cx, cy, r);
+      gr.addColorStop(0, '#3a3a3a'); gr.addColorStop(1, '#0d0d0d');
+      g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.18 });
   });
-  const geoDado = new THREE.BoxGeometry(0.62, 0.62, 0.62);
+  const geoDado = new THREE.RoundedBoxGeometry(LADO_DADO, LADO_DADO, LADO_DADO, 5, 0.1);
+  // À direita do centro: a ilustração da cidade já tem dois dados desenhados à esquerda
+  const REPOUSO = [new THREE.Vector3(1.4, LADO_DADO / 2, 1.6), new THREE.Vector3(2.65, LADO_DADO / 2, 1.35)];
   const dados = [0, 1].map(k => {
     const d = new THREE.Mesh(geoDado, matFaces); d.castShadow = true;
-    d.position.set(k ? 0.55 : -0.55, 0.31, 1.6); cena.add(d);
-    return { malha: d, valor: 0, alvo: new THREE.Quaternion(), giro: new THREE.Vector3() };
+    d.position.copy(REPOUSO[k]); cena.add(d);
+    const sb = sombraContato(0.9); cena.add(sb);
+    return { malha: d, sombra: sb, valor: 0, final: new THREE.Quaternion(), de: new THREE.Vector3(), ate: REPOUSO[k].clone(), eixos: [], giros: [] };
   });
-  function orientar(dado, valor) {
-    const normal = NORMAIS[FACES.indexOf(valor)];
-    const q = new THREE.Quaternion().setFromUnitVectors(normal, new THREE.Vector3(0, 1, 0));
-    const giro = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - 0.5) * 0.8);
-    dado.alvo.copy(giro.multiply(q));
+  // Rotação que deixa a face `valor` virada para cima (mais um giro qualquer em torno do eixo vertical)
+  function rotacaoFinal(valor, giro) {
+    const q = new THREE.Quaternion().setFromUnitVectors(NORMAIS[FACES.indexOf(valor)], CIMA);
+    return new THREE.Quaternion().setFromAxisAngle(CIMA, giro).multiply(q);
+  }
+  // Placa com o total, que aparece sobre os dados quando eles param
+  const telaTotal = document.createElement('canvas'); telaTotal.width = 256; telaTotal.height = 128;
+  const texTotal = new THREE.CanvasTexture(telaTotal); texTotal.colorSpace = THREE.SRGBColorSpace;
+  const placaTotal = new THREE.Sprite(new THREE.SpriteMaterial({ map: texTotal, depthTest: false, transparent: true }));
+  placaTotal.renderOrder = 5; placaTotal.visible = false; cena.add(placaTotal);
+  function mostrarTotal(total) {
+    const g = telaTotal.getContext('2d'); g.clearRect(0, 0, 256, 128);
+    g.fillStyle = '#082b43e6'; g.strokeStyle = '#f4c24a'; g.lineWidth = 8;
+    g.beginPath(); g.roundRect(8, 8, 240, 112, 40); g.fill(); g.stroke();
+    g.fillStyle = '#ffdb78'; g.font = '900 78px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('= ' + total, 128, 68); texTotal.needsUpdate = true;
+    placaTotal.position.set((dados[0].ate.x + dados[1].ate.x) / 2, 1.25, (dados[0].ate.z + dados[1].ate.z) / 2);
+    placaTotal.visible = true; placaTotal.userData.t0 = performance.now();
+  }
+
+  let lancamento = null;   // {t0, dur, fim}
+  // Lança os dois dados e faz cada um parar exatamente na face sorteada pelo jogo.
+  // A "física" é só aparência: o resultado já vem decidido (valores) e nunca muda.
+  function lancar(valores, dur) {
+    placaTotal.visible = false;
+    const sorte = () => Math.random() - 0.5;
+    dados.forEach((d, k) => {
+      d.valor = valores[k];
+      d.final.copy(rotacaoFinal(valores[k], sorte() * 1.2));
+      d.ate.set(REPOUSO[k].x + sorte() * 0.3, LADO_DADO / 2, REPOUSO[k].z + sorte() * 0.3);
+      d.de.set(3.3 + k * 0.5 + sorte() * 0.3, 0, 3.7 - k * 0.3);               // entram pelo canto, perto da câmera
+      d.eixos = [0, 1].map(() => new THREE.Vector3(sorte(), sorte(), sorte()).normalize());
+      d.giros = [(4 + Math.random() * 2) * Math.PI * (Math.random() < 0.5 ? -1 : 1), (2 + Math.random() * 2) * Math.PI];
+    });
+    return new Promise(ok => {
+      if (dur <= 0 || movimentoReduzido) {
+        dados.forEach(d => { d.malha.quaternion.copy(d.final); d.malha.position.copy(d.ate); });
+        lancamento = null; mostrarTotal(valores[0] + valores[1]); ok(); return;
+      }
+      lancamento = { t0: performance.now(), dur, fim: ok, total: valores[0] + valores[1] };
+      setTimeout(() => { if (lancamento && lancamento.fim === ok) terminarLancamento(); }, dur + 40);
+    });
+  }
+  function terminarLancamento() {
+    const l = lancamento; if (!l) return;
+    lancamento = null;
+    dados.forEach(d => { d.malha.quaternion.copy(d.final); d.malha.position.copy(d.ate); });
+    mostrarTotal(l.total); l.fim();
+  }
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  function animarDados(agora) {
+    if (lancamento) {
+      const t = Math.min(1, (agora - lancamento.t0) / lancamento.dur);
+      const e = 1 - Math.pow(1 - t, 3), giro = Math.pow(1 - t, 2);
+      for (const d of dados) {
+        // 3 quiques que diminuem; o último termina exatamente no chão
+        const salto = 1.1 * Math.pow(1 - t, 2) * Math.abs(Math.cos(Math.PI * 2.5 * t));
+        d.malha.position.lerpVectors(d.de, d.ate, e);
+        d.malha.position.y = LADO_DADO / 2 + salto;
+        // gira em dois eixos, desacelerando, até cair na rotação final
+        qa.setFromAxisAngle(d.eixos[0], d.giros[0] * giro); qb.setFromAxisAngle(d.eixos[1], d.giros[1] * giro);
+        d.malha.quaternion.copy(qa).multiply(qb).multiply(d.final);
+      }
+      // batidinha: perto do 1º quique os dados se empurram para os lados
+      if (t > 0.18 && t < 0.3) { const k = Math.sin((t - 0.18) / 0.12 * Math.PI) * 0.06; dados[0].malha.position.x -= k; dados[1].malha.position.x += k; }
+      if (t >= 1) terminarLancamento();
+    }
+    for (const d of dados) {
+      const h = d.malha.position.y - LADO_DADO / 2;
+      d.sombra.position.set(d.malha.position.x, 0.003, d.malha.position.z);
+      d.sombra.scale.setScalar(0.95 + h * 0.4); d.sombra.material.opacity = 0.45;
+    }
+    if (placaTotal.visible) {
+      const k = Math.min(1, (agora - placaTotal.userData.t0) / 220);
+      placaTotal.scale.set(0.95 * (0.6 + 0.4 * k), 0.475 * (0.6 + 0.4 * k), 1);
+    }
+  }
+  // Quais faces estão para cima agora (usado pelos testes)
+  function facesParaCima() {
+    return dados.map(d => {
+      let melhor = -2, face = 0;
+      NORMAIS.forEach((n, k) => { const y = n.clone().applyQuaternion(d.malha.quaternion).y; if (y > melhor) { melhor = y; face = FACES[k]; } });
+      return face;
+    });
   }
 
   // ---------- Estado visual ----------
-  const peoes = [];          // {peca, anel, de, para, t0, cor}
+  const peoes = [];          // {g, fig, base, sombra, de, para, t0, dur, salto, yaw}
   const predios = {};        // casa -> {nivel, dono, peca}
+
+  function trocarFigura(pe, j) {
+    if (pe.fig) pe.g.remove(pe.fig);
+    pe.fig = figura(pe.cor); pe.fig.position.y = A_BASE; pe.g.add(pe.fig);
+  }
+  function criarPeao(cor, j) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(geoBase, matBase(cor)); base.castShadow = true;
+    const friso = new THREE.Mesh(geoFriso, matFriso); friso.rotation.x = Math.PI / 2; friso.position.y = A_BASE - 0.012;
+    g.add(base, friso);
+    const pe = { g, cor, fig: null, sombra: sombraContato(0.5), de: new THREE.Vector3(), para: new THREE.Vector3(), t0: 0, dur: 1, salto: 0, yaw: 0, parado: 0 };
+    trocarFigura(pe, j);
+    cena.add(g, pe.sombra);
+    return pe;
+  }
 
   function posicaoPeao(info, j) {
     const i = info.jogadores[j].pos;
     const juntos = info.jogadores.map((p, k) => k).filter(k => !info.jogadores[k].dead && info.jogadores[k].pos === i);
     const n = juntos.length, k = juntos.indexOf(j);
     const dentro = paraDentro(i), lado = new THREE.Vector3(-dentro.z, 0, dentro.x);
-    const base = centroCasa(i).addScaledVector(dentro, i % 10 ? -0.12 : 0);
+    const base = centroCasa(i).addScaledVector(dentro, i % 10 ? -0.1 : 0);
     if (n > 1) {
-      const colunas = Math.min(n, n > 4 ? 4 : 2), lin = Math.floor(k / colunas), col = k % colunas;
-      base.addScaledVector(lado, (col - (colunas - 1) / 2) * 0.24).addScaledVector(dentro, (lin - (Math.ceil(n / colunas) - 1) / 2) * 0.24);
+      // até 4 lado a lado; de 5 a 8, duas fileiras. Peões menores quando há muitos.
+      const colunas = n <= 2 ? 2 : n <= 4 ? 2 : 4, lin = Math.floor(k / colunas), col = k % colunas;
+      const passo = n <= 4 ? 0.4 : 0.23;
+      base.addScaledVector(lado, (col - (Math.min(n, colunas) - 1) / 2) * passo).addScaledVector(dentro, (lin - (Math.ceil(n / colunas) - 1) / 2) * (n <= 4 ? 0.4 : 0.3));
     }
     return base;
   }
@@ -293,21 +433,26 @@ export async function criar(container, op) {
     if (ass !== assinaturaTex) { assinaturaTex = ass; pintarTampo(info); }
 
     // Peões
+    const juntos = {};
+    info.jogadores.forEach(p => { if (!p.dead) juntos[p.pos] = (juntos[p.pos] || 0) + 1; });
+    const agora = performance.now();
     info.jogadores.forEach((p, j) => {
-      if (!peoes[j]) {
-        const peca = pecaPeao(info.cores[j]);
-        const anel = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.22, 32), new THREE.MeshBasicMaterial({ color: 0xffd34e, transparent: true, opacity: 0.9 }));
-        anel.rotation.x = -Math.PI / 2; anel.position.y = 0.01;
-        const g = new THREE.Group().add(peca, anel);
-        const pos = posicaoPeao(info, j); g.position.copy(pos);
-        cena.add(g); peoes[j] = { g, anel, de: pos.clone(), para: pos.clone(), t0: 0 };
-      }
+      if (!peoes[j]) { peoes[j] = criarPeao(info.cores[j], j); const pos = posicaoPeao(info, j); peoes[j].g.position.copy(pos); peoes[j].de.copy(pos); peoes[j].para.copy(pos); }
       const pe = peoes[j];
-      pe.g.visible = !p.dead;
-      pe.anel.visible = j === info.vez;
+      pe.g.visible = pe.sombra.visible = !p.dead;
+      if (j === info.vez && !p.dead) pe.g.add(brilho); else if (brilho.parent === pe.g) pe.g.remove(brilho);
       if (p.dead) return;
+      pe.g.scale.setScalar(juntos[p.pos] === 1 ? 1.35 : juntos[p.pos] <= 4 ? 1.05 : 0.68);   // sozinho: maior; muitos juntos: menor
       const alvo = posicaoPeao(info, j);
-      if (!alvo.equals(pe.para)) { pe.de.copy(pe.g.position); pe.de.y = 0; pe.para.copy(alvo); pe.t0 = performance.now(); }
+      if (alvo.distanceTo(pe.para) < 1e-4) return;
+      const dist = alvo.distanceTo(pe.g.position);
+      pe.de.copy(pe.g.position); pe.de.y = 0; pe.para.copy(alvo); pe.t0 = agora;
+      if (dist > 1.6) { pe.dur = 1; pe.salto = 0; pe.g.position.copy(alvo); }      // salto grande (prisão, carta, reconexão): vai direto
+      else {
+        pe.dur = Math.max(60, (info.passoMs || 145) * 0.9);
+        pe.salto = dist > 0.5 ? 0.3 : 0;                                           // de casa em casa: pulinho
+        pe.yawAlvo = Math.atan2(alvo.x - pe.de.x, alvo.z - pe.de.z);
+      }
     });
 
     // Prédios
@@ -328,15 +473,34 @@ export async function criar(container, op) {
     pos(destaqueAtual, info.atual);
     trilhaPlacas.forEach((m, k) => { const i = info.trilha[info.trilha.length - 1 - k]; if (i === undefined || i === info.atual) m.visible = false; else pos(m, i); });
     pos(moldura, info.selecionado); moldura.position.y = 0.006;
+    if (info.destino !== null && info.destino !== undefined) { pos(destaqueDestino, info.destino); destaqueDestino.position.y = 0.008; } else destaqueDestino.visible = false;
 
-    // Dados
-    if (info.rolando) {
-      rolando = true;
-      dados.forEach(d => d.giro.set(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7));
-    } else {
-      rolando = false;
-      info.dados.forEach((v, k) => { if (dados[k].valor !== v) { dados[k].valor = v; orientar(dados[k], v); } });
+    // Dados: fora de um lançamento, só mostram o último resultado (ex.: ao reconectar)
+    if (!lancamento) info.dados.forEach((v, k) => {
+      if (dados[k].valor !== v) { dados[k].valor = v; dados[k].final.copy(rotacaoFinal(v, 0)); dados[k].malha.quaternion.copy(dados[k].final); }
+    });
+  }
+
+  const anguloPerto = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
+  function animarPeoes(agora, dt) {
+    for (const pe of peoes) {
+      if (!pe || !pe.g.visible) continue;
+      const t = Math.min(1, (agora - pe.t0) / pe.dur);
+      if (t < 1 || pe.g.position.distanceTo(pe.para) > 1e-4) {
+        pe.g.position.lerpVectors(pe.de, pe.para, t);
+        pe.g.position.y = movimentoReduzido ? 0 : Math.sin(t * Math.PI) * pe.salto;
+        pe.parado = agora;
+      }
+      // andando: olha para onde vai; parado: vira devagar para a câmera
+      const alvo = agora - pe.parado < 350 && pe.yawAlvo !== undefined ? pe.yawAlvo : Math.atan2(camera.position.x - pe.g.position.x, camera.position.z - pe.g.position.z);
+      pe.yaw = anguloPerto(pe.yaw, alvo, Math.min(1, dt * 10));
+      if (pe.fig) pe.fig.rotation.y = pe.yaw;
+      const h = pe.g.position.y;
+      pe.sombra.position.set(pe.g.position.x, 0.002, pe.g.position.z);
+      pe.sombra.scale.setScalar((0.55 - h * 0.4) * pe.g.scale.x);
     }
+    if (brilho.parent) { const k = 0.5 + 0.5 * Math.sin(agora / 260); brilho.material.opacity = 0.55 + 0.45 * k; brilho.scale.setScalar(0.92 + 0.12 * k); }
+    if (destaqueDestino.visible) destaqueDestino.material.opacity = 0.55 + 0.45 * Math.sin(agora / 140);
   }
 
   // ---------- Toque numa casa ----------
@@ -381,36 +545,33 @@ export async function criar(container, op) {
   }
   const observador = new ResizeObserver(ajustar); observador.observe(container); ajustar();
 
-  let quadro = 0, antes = performance.now(), vivo = true;
-  const PULO = movimentoReduzido ? 1 : 130;
+  let quadro = 0, antes = performance.now();
   function laco(agora) {
     if (!vivo) return;
     quadro = requestAnimationFrame(laco);
     const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
     if (document.hidden) return;
     controles.update();
-    for (const pe of peoes) {
-      if (!pe) continue;
-      const t = Math.min(1, (agora - pe.t0) / PULO);
-      pe.g.position.lerpVectors(pe.de, pe.para, t);
-      pe.g.position.y = movimentoReduzido ? 0 : Math.sin(t * Math.PI) * 0.35;
-    }
-    for (const d of dados) {
-      if (rolando) {
-        d.malha.rotation.x += d.giro.x * dt; d.malha.rotation.y += d.giro.y * dt; d.malha.rotation.z += d.giro.z * dt;
-        d.malha.position.y = 0.31 + Math.abs(Math.sin(agora / 90 + d.giro.x)) * 0.35;
-      } else {
-        d.malha.quaternion.slerp(d.alvo, Math.min(1, dt * 12));
-        d.malha.position.y += (0.31 - d.malha.position.y) * Math.min(1, dt * 12);
-      }
-    }
+    animarPeoes(agora, dt);
+    animarDados(agora);
     renderer.render(cena, camera);
   }
   quadro = requestAnimationFrame(laco);
 
   return {
     desenhar,
+    lancar,
+    facesParaCima,
     modelosCarregados: () => Object.keys(modelos),
+    // Para os testes: posição de cada peão no tabuleiro (casa mais próxima) e números do desenho
+    casasDosPeoes: () => peoes.map(pe => {
+      if (!pe || !pe.g.visible) return null;
+      let melhor = 0, dist = 1e9;
+      for (let i = 0; i < 40; i++) { const d = centroCasa(i).distanceTo(new THREE.Vector3(pe.para.x, 0, pe.para.z)); if (d < dist) { dist = d; melhor = i; } }
+      return melhor;
+    }),
+    depurar: { camera, controles },
+    desempenho: () => ({ triangulos: renderer.info.render.triangles, chamadas: renderer.info.render.calls, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
     destruir() {
       vivo = false; cancelAnimationFrame(quadro); observador.disconnect(); controles.dispose();
       renderer.domElement.removeEventListener('pointerdown', aoBaixar);
