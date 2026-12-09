@@ -21,9 +21,11 @@ Regras do combinado:
 - `js/bots.js`: `Bots.decidir(estado, id)` devolve uma ação.
 - `js/interface.js`: desenha o estado e envia ações. `EU` é o jogador deste aparelho. Também cuida das salas: o anfitrião aplica as ações (`aplicar`) e transmite o estado; o convidado só envia ações.
 - `js/rede.js`: PeerJS (anfitrião/convidado, reconexão, ping). Não conhece as regras.
-- `js/tabuleiro3d.js`: tabuleiro 3D (módulo ES, three.js em `js/vendor/`). Só lê o estado que a interface manda em `desenhar(info)`. Modelos do Meshy em `modelos/*.glb` (lista em `MODELOS`); arquivo ausente = peça provisória.
+- `js/tabuleiro3d.js`: tabuleiro 3D (módulo ES, three.js em `js/vendor/`). Só lê o estado que a interface manda em `desenhar(info)`. Modelos do Meshy em `models/<tipo>/*.glb` (lista em `MODELOS`); arquivo ausente = peça provisória.
+- `testes/navegador/lote01-3d.js`: teste do 3D no navegador (Playwright + servidor local). Rode após mexer em `tabuleiro3d.js`.
+- Meshy AI: a chave NUNCA vai para o repositório. Registre cada modelo gerado (triângulos, tamanho, créditos, id da tarefa) em `models/LEIA-ME.md`.
 - `testes/simular.js`: `node testes/simular.js 200 4` simula partidas. Rode após mudar regras ou bots; a estratégia "só leilão" não pode vencer mais que o justo.
 
 ## Roteiro
 
-V0.5 multiplayer (feito: anfitrião + PeerJS) → V0.6 modelos 3D do Meshy (feito: tabuleiro 3D com peças provisórias; faltam os .glb) → V0.7 câmera e animações → V0.8 locutor e efeitos sonoros → V0.9 testes e balanceamento → V1.0 lançamento.
+V0.5 multiplayer (feito: anfitrião + PeerJS) → V0.6 modelos 3D do Meshy (feito: tabuleiro 3D; Lote 01 dados + peão folião; próximos lotes em `models/LEIA-ME.md`) → V0.7 câmera e animações → V0.8 locutor e efeitos sonoros → V0.9 testes e balanceamento → V1.0 lançamento.

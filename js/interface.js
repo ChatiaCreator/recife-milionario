@@ -1,5 +1,5 @@
 /*
- * Recife Milionário — interface (V0.4.5)
+ * Recife Milionário — interface (V0.6)
  *
  * Esta parte só DESENHA o estado e ENVIA ações para Regras.aplicarAcao.
  * Nenhuma regra do jogo mora aqui.
@@ -34,7 +34,8 @@
   // ---------- Visão 3D (V0.6) ----------
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
-  let vista3d = null, abrindo3d = false, dadosRolando = false;
+  let vista3d = null, abrindo3d = false, dadosRolando = false, destino = null;
+  const reduzido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function info3d() {
     const posDe = j => posVisual && posVisual[j] !== undefined ? posVisual[j] : S.players[j].pos;
     return {
@@ -42,7 +43,7 @@
       vez: S.turn, atual: posDe(S.turn), trilha, selecionado,
       owners: S.owners, levels: S.levels, mortgages: S.mortgages,
       eventoGrupo: S.event ? S.event.group : null, cores: CORES_JOG,
-      dados: dadosTemp || S.dice, rolando: dadosRolando,
+      dados: dadosTemp || S.dice, rolando: dadosRolando, destino, passoMs: rapido() ? 45 : 145,
     };
   }
   function desenhar3d() { if (vista3d && S) vista3d.desenhar(info3d()); }
@@ -173,7 +174,13 @@
     trilha = [];
     atualizar();
     try {
-      for (let j = 0; j < (fast ? 4 : 9); j++) { dadosTemp = [d6(), d6()]; pintarDados(true); await dormir(fast ? 55 : 85); }
+      destino = novo.lastMove ? (origem + novo.lastMove.steps) % 40 : null;
+      if (vista3d) {
+        // Dados 3D: giram, quicam e param exatamente nas faces sorteadas (novo.dice). Só depois o peão anda.
+        await vista3d.lancar(novo.dice, reduzido() ? 0 : fast ? 800 : 1700);
+      } else {
+        for (let j = 0; j < (fast ? 4 : 9); j++) { dadosTemp = [d6(), d6()]; pintarDados(true); await dormir(fast ? 55 : 85); }
+      }
       dadosTemp = novo.dice; pintarDados(false, novo.dice[0] + novo.dice[1]);
       $('guide').firstChild.textContent = S.players[quem].name + ' tirou ' + novo.dice[0] + ' + ' + novo.dice[1] + ' = ' + (novo.dice[0] + novo.dice[1]) + '!';
       await dormir(fast ? 100 : 350);
@@ -185,7 +192,7 @@
         }
       }
     } finally {
-      animando = false; posVisual = null; trilha = []; dadosTemp = null;
+      animando = false; posVisual = null; trilha = []; dadosTemp = null; destino = null;
       S = novo; selecionado = S.players[S.turn].pos;
       depois();
       if (pendente) { const p = pendente; pendente = null; receberEstado(p); }
