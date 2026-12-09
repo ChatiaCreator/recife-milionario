@@ -289,7 +289,7 @@
     const compra = minhaVez && S.phase === 'buy';
     const roll = $('roll'), fianca = $('payJail'), comprar = $('buy'), fim = $('end');
     roll.classList.toggle('hidden', !(minhaVez && S.phase === 'roll'));
-    roll.textContent = me.preso ? '🎲 Tentar dupla' : '🎲 Jogar dados';
+    roll.textContent = me.preso ? 'Tentar dupla' : 'Jogar dados'; // o ícone de dados vem do CSS (visual do GPT)
     fianca.classList.toggle('hidden', !(minhaVez && S.phase === 'roll' && me.preso));
     fianca.textContent = 'Pagar fiança (' + fmt(R.FIANCA) + ')';
     fianca.disabled = me.cash < R.FIANCA;
