@@ -43,10 +43,12 @@ const gravar = page => page.evaluate(() => {
 });
 const parar = page => page.evaluate(() => { clearInterval(window.__obsT); return window.__obs; });
 // Enquanto espera, recusa propostas e sai de leilões dos robôs (senão a partida fica esperando a Ana)
-const esperarMinhaVez = (page, fases) => page.waitForFunction(f => { const s = window.__jogo.estado(), eu = window.__jogo.eu();
+// e, se uma carta fez a Ana perder a vez (fase 'end' logo no começo do turno dela), encerra esse turno.
+const esperarMinhaVez = async (page, fases) => { const n0 = await page.evaluate(() => window.__jogo.estado().n || 0); return page.waitForFunction(([f, n0]) => { const s = window.__jogo.estado(), eu = window.__jogo.eu();
   if (s.offer && s.offer.to === eu) window.__jogo.enviar({ type: 'respond', player: eu, accept: false });
   else if (s.auction && s.auction.next === eu) window.__jogo.enviar({ type: 'fold', player: eu });
-  return s.turn === window.__jogo.eu() && f.includes(s.phase) && !document.getElementById('game').classList.contains('hidden') && window.__jogo.estado() && !document.querySelector('#guide').textContent.includes('jogando os dados'); }, fases, { timeout: 60000 });
+  else if (s.turn === eu && s.phase === 'end' && !f.includes('end') && (s.n || 0) > n0 && s.log[0] === s.players[eu].name + ' perdeu o turno.') window.__jogo.enviar({ type: 'endTurn', player: eu });
+  return s.turn === eu && f.includes(s.phase) && !document.getElementById('game').classList.contains('hidden') && window.__jogo.estado() && !document.querySelector('#guide').textContent.includes('jogando os dados'); }, [fases, n0], { timeout: 60000 }); };
 const rolar = (page, dados) => page.evaluate(d => window.__jogo.enviar({ type: 'roll', player: window.__jogo.eu(), dice: d }), dados);
 const fimAnimacao = page => page.waitForFunction(() => !['movendo', 'rolando'].includes(document.getElementById('destino').dataset.estado), null, { timeout: 20000 });
 
