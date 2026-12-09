@@ -32,3 +32,49 @@ button.verde{background:linear-gradient(#22a35e,#0f6b3a)}button.vermelho{backgro
 .lobby-jogador{background:#082c44;border-radius:8px;padding:8px;margin:4px 0;text-align:left}
 #lobbyOpcoes select{width:100%;padding:10px;margin:5px 0;border-radius:8px}
 #convite{color:#ffe08a;font-weight:800}
+
+
+/* ===== Sprint Visual 01 — GPT: acabamento azul/dourado, sem alterações de lógica ===== */
+:root{--rm-blue-top:#267db9;--rm-blue-bottom:#073657;--rm-gold-light:#fff19a;--rm-gold:#ffba16;--rm-ink:#0b2539;--rm-paper:#fff7e8}
+button,.botao-link{border:1px solid #69addb;border-radius:12px;background:linear-gradient(180deg,#388bc0 0%,#17669e 46%,#0a4b7e 49%,#062f50 100%);color:#fff;box-shadow:inset 0 1px 1px #ffffff75,inset 0 -2px 1px #00182b99,0 3px 0 #021a2b,0 5px 9px #0004;font-weight:800;text-shadow:0 1px 2px #001a2b;min-height:44px;transition:filter .15s,transform .15s,box-shadow .15s}
+button.gold,.actions #end.primary{background:linear-gradient(180deg,#fff18a 0%,#ffd338 46%,#ffbc14 49%,#f09a00 100%);border-color:#fff0a0;color:#172330;text-shadow:0 1px #fff7bd;box-shadow:inset 0 1px 1px #fff,inset 0 -2px 1px #b66a00,0 3px 0 #995900,0 5px 10px #0005}
+button.verde,.actions #buy,.botao-link{background:linear-gradient(180deg,#42ca5d,#1da840 47%,#12842f 50%,#076323);border-color:#86e391;text-shadow:0 1px 2px #034716}
+button.vermelho,#lobbySair{background:linear-gradient(180deg,#f56862,#d93e37 47%,#b92726 50%,#811b20);border-color:#ff9b94}
+button:disabled{opacity:.48;filter:saturate(.25);box-shadow:inset 0 1px 0 #fff3;transform:none}
+button:focus-visible,.botao-link:focus-visible{outline:3px solid #fff0a0;outline-offset:3px}
+#menu,#lobby{min-height:100vh;min-height:100svh}
+.menu{background:linear-gradient(155deg,#103e60f7,#061f34f7);border:2px solid #5ba4d4;box-shadow:0 12px 38px #001321a8,inset 0 0 0 2px #ffffff10;border-radius:22px;width:min(100%,420px)}
+.menu img{max-height:185px}
+.menu h2{font-size:clamp(18px,3vw,24px);color:#ffdb72;text-shadow:0 2px 2px #0007}
+.menu h3{color:#d6ebfa;border-top:1px solid #ffffff26;padding-top:12px}
+.menu input,.menu select,#lobbyOpcoes select,#speed{border:1px solid #b4c4ca;background:var(--rm-paper);color:var(--rm-ink);min-height:42px}
+.entrar-sala input{min-width:0}
+#lobby .menu{width:min(100%,480px);max-width:480px}
+.codigo-sala{background:#061b2e;border:1px solid #d5b45b;border-radius:12px;padding:10px;letter-spacing:.15em;font-variant-numeric:tabular-nums}
+.lobby-jogador{background:linear-gradient(160deg,#15537b,#092b44);border:1px solid #4c92bc;border-radius:10px;padding:10px}
+#lobbyConvite{overflow-wrap:anywhere}
+header{background:linear-gradient(#103e59,#08293d);border-bottom:1px solid #54819a}
+header b{color:#fff;text-shadow:0 2px 2px #001a2a;font-weight:900}
+.panel{background:linear-gradient(155deg,#12415c,#08283e);border:1px solid #4c819e;box-shadow:0 5px 14px #00152375,inset 0 1px #ffffff10}
+.players{align-self:start;padding:8px}
+.player{grid-template-columns:42px minmax(0,1fr);padding:9px 7px;border-radius:12px;box-shadow:inset 0 1px 0 #ffffff24,0 2px 5px #001a2c80;overflow-wrap:anywhere}
+.player .avatar{width:40px;height:40px;border:2px solid #e8d79a;box-shadow:0 2px 4px #0007;font-size:19px}
+.player.active{background:linear-gradient(145deg,#236a9b,#0a3c62);outline:2px solid #ffd13f;outline-offset:-1px;box-shadow:0 0 12px #ffc53755}
+.player.active .avatar{border-color:#ffd34e}
+.player small{font-size:11px}
+.right{align-self:start;min-width:0}
+.right h3{font-weight:900;letter-spacing:.01em}
+#detail{background:var(--rm-paper);color:var(--rm-ink);border:1px solid #e0c9a2;border-radius:12px;padding:10px;box-shadow:0 3px 8px #0003;overflow-wrap:anywhere}
+#detail b{color:var(--rm-ink)}
+#detail small{color:#42515a}
+.property-art,#purchase img{border:1px solid #d3bd93;border-radius:9px}
+#guide{border:1px solid #d2aa4b;border-radius:12px;background:linear-gradient(100deg,#16465d,#092a40);color:#ffe081;text-shadow:0 1px 2px #0006}
+#purchase,.caixa,#auction{border:1px solid #e1bd68;border-radius:13px;box-shadow:0 4px 12px #001b2e88}
+#purchase button,.caixa button,#auction button{min-height:44px}
+.actions{gap:8px}
+.actions button{min-height:48px}
+.board{box-shadow:0 5px 0 #9b6525,0 12px 24px #00152188;border-color:#d5a74c}
+.tile{background:linear-gradient(155deg,#fffcf4,#f0e0c5);box-shadow:inset 0 -2px #c9b28f}
+@media(min-width:801px){.layout{grid-template-columns:minmax(150px,1fr) minmax(0,3.5fr) minmax(210px,1.4fr)}}
+@media(max-width:600px){#menu,#lobby{padding:12px}.menu{padding:14px}.menu img{max-height:145px}.players{align-self:stretch}.right{align-self:stretch}.player{grid-template-columns:30px minmax(0,1fr);padding:5px}.player .avatar{width:28px;height:28px;font-size:14px}.player small{font-size:10px}.actions{padding-bottom:max(10px,env(safe-area-inset-bottom));background:#082b43}.codigo-sala{font-size:30px}.entrar-sala{gap:4px}.entrar-sala button{padding:10px}}
+@media(prefers-reduced-motion:reduce){button,.botao-link{transition:none}}
