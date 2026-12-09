@@ -805,5 +805,5 @@
   $('end').onclick = () => minha(S.phase === 'buy' ? 'auction' : 'endTurn');
 
   // Usado pelos testes automáticos
-  window.__jogo = { estado: () => S, enviar, eu: () => EU, sala: () => sala, vista3d: () => vista3d };
+  window.__jogo = { estado: () => S, enviar, eu: () => EU, sala: () => sala, vista3d: () => vista3d, redesenhar: () => atualizar() };
 })();

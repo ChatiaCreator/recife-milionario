@@ -13,14 +13,32 @@ import * as THREE from './vendor/three-0.187-r2.min.js';
 
 // Modelos 3D (.glb) — carregados aos poucos, depois que o tabuleiro já apareceu.
 // Arquivo ausente = peça provisória feita em código. `altura` em "casas" (1 = largura de uma casa).
+// Construções (Lote 02): cada peça é ajustada à ALTURA do seu nível, para o nível ser lido pela altura
+// mesmo nas variantes. Sem passar de LARGURA × FUNDO (em casas), para caber na borda de dentro.
+const ALTURA_DO_NIVEL = [0.16, 0.48, 0.7, 0.92, 1.2];   // terreno, casa, sobrado, edifício, complexo
+const LARGURA_PREDIO = 0.8, FUNDO_PREDIO = 0.62;
 const MODELOS = {
   foliao: { arquivo: 'models/tokens/foliao.glb', altura: 0.56 },          // mascote dos peões (Meshy)
-  casa: { arquivo: 'models/buildings/casa.glb', altura: 0.28 },          // nível 1 (Casa)
-  sobrado: { arquivo: 'models/buildings/sobrado.glb', altura: 0.36 },    // nível 2 (Sobrado)
-  edificio: { arquivo: 'models/buildings/edificio.glb', altura: 0.55 },  // nível 3 (Edifício)
-  complexo: { arquivo: 'models/buildings/complexo.glb', altura: 0.75 },  // nível 4 (Complexo)
+  terreno: { arquivo: 'models/buildings/terreno.glb', nivel: 0 },                   // Terreno comprado
+  casa: { arquivo: 'models/buildings/casa.glb', nivel: 1 },                         // Casa
+  'casa-colonial': { arquivo: 'models/buildings/casa-colonial.glb', nivel: 1 },     // variante da Casa
+  'centro-comercial': { arquivo: 'models/buildings/centro-comercial.glb', nivel: 1 }, // variante da Casa
+  sobrado: { arquivo: 'models/buildings/sobrado.glb', nivel: 2 },                   // Sobrado
+  edificio: { arquivo: 'models/buildings/edificio.glb', nivel: 3 },                 // Edifício
+  hotel: { arquivo: 'models/buildings/hotel.glb', nivel: 3 },                       // variante do Edifício
+  complexo: { arquivo: 'models/buildings/complexo.glb', nivel: 4 },                 // Complexo
 };
-const PECA_DO_NIVEL = [null, 'casa', 'sobrado', 'edificio', 'complexo'];
+const PECA_DO_NIVEL = ['terreno', 'casa', 'sobrado', 'edificio', 'complexo'];
+// Variantes só de aparência: o nível (e portanto preço e aluguel) continua o mesmo.
+// Escolha fixa por bairro, igual em todos os aparelhos. nível -> { casa do tabuleiro: peça }
+const VARIANTES = {
+  1: {
+    21: 'casa-colonial', 23: 'casa-colonial', 24: 'casa-colonial', 31: 'casa-colonial',   // Carmo, Alto da Sé, Olinda, Recife Antigo
+    6: 'centro-comercial', 13: 'centro-comercial', 14: 'centro-comercial',                // Afogados, Encruzilhada, Casa Amarela (mercados)
+  },
+  3: { 34: 'hotel', 37: 'hotel', 39: 'hotel' },                                           // Marco Zero, Pina, Boa Viagem
+};
+const pecaDaCasa = (nivel, i) => (VARIANTES[nivel] && VARIANTES[nivel][i]) || PECA_DO_NIVEL[nivel];
 
 const LADO = 11.4;             // tabuleiro de 11 casas + moldura
 // O desenho das casas é feito numa "escala de referência" (PPU) e ampliado para cada faixa do tabuleiro
@@ -291,10 +309,53 @@ export async function criar(container, op) {
     const topo = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.3), new THREE.MeshStandardMaterial({ color: cor })); topo.position.y = a + 0.025; g.add(topo);
     return g;
   }
-  function pecaNivel(nivel, cor) {
-    const nome = PECA_DO_NIVEL[nivel];
-    if (modelos[nome]) return modelos[nome].clone(true);
-    const g = new THREE.Group();
+  // Selo do nível: bolinha na cor do dono com o número (1 a 4), sempre do mesmo tamanho na tela,
+  // para ler o nível no celular mesmo quando o prédio fica pequeno. Tamanho em pixels: TAM_SELO.
+  const TAM_SELO = 14;
+  const texSelo = {};
+  function selo(nivel, cor) {
+    const k = nivel + cor;
+    if (!texSelo[k]) {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d');
+      g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fillStyle = cor; g.fill();
+      g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke();
+      g.font = '900 38px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 5; g.strokeStyle = '#142e40'; g.strokeText(nivel, 32, 35); g.fillStyle = '#fff'; g.fillText(nivel, 32, 35);
+      texSelo[k] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false, transparent: true });
+      texSelo[k].map.colorSpace = THREE.SRGBColorSpace;
+    }
+    const sp = new THREE.Sprite(texSelo[k]);
+    sp.renderOrder = 5; sp.scale.setScalar(escalaSelo); sp.userData.selo = nivel;
+    return sp;
+  }
+  let escalaSelo = 0.05;
+  const ajustarSelos = () => {
+    escalaSelo = 2 * TAM_SELO / (camera.projectionMatrix.elements[5] * (renderer.domElement.clientHeight || 300));
+    for (const i in predios) if (predios[i].peca) predios[i].peca.traverse(o => { if (o.userData.selo) o.scale.setScalar(escalaSelo); });
+  };
+
+  // Lote com a cor do dono embaixo de cada construção (liga a peça ao dono e à casa)
+  const geoLote = new THREE.BoxGeometry(1, 0.03, 1);
+  const matLote = {};
+  function pecaNivel(nivel, cor, i) {
+    const nome = pecaDaCasa(nivel, i), modelo = modelos[nome] || modelos[PECA_DO_NIVEL[nivel]];
+    let g;
+    if (modelo) {
+      g = new THREE.Group();
+      const peca = modelo.clone(true), tam = modelo.userData.tam;
+      peca.position.y = 0.03;
+      const lote = new THREE.Mesh(geoLote, matLote[cor] || (matLote[cor] = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.7 })));
+      lote.scale.set(tam.x + 0.08, 1, tam.z + 0.08); lote.position.y = 0.015; lote.receiveShadow = true;
+      g.add(lote, peca);
+      g.userData = { nome: modelos[nome] ? nome : PECA_DO_NIVEL[nivel], altura: tam.y + 0.03, fundo: tam.z + 0.08 };
+      if (nivel) g.add(selo(nivel, cor));
+      return g;
+    }
+    if (nivel === 0) return null;   // terreno sem arquivo: só o contorno da casa mostra o dono
+    g = new THREE.Group();
+    g.userData = { nome: 'provisoria', altura: [0, 0.27, 0.27, 0.55, 0.75][nivel], fundo: 0.3 };
+    g.add(selo(nivel, cor));
     if (nivel === 1) g.add(casinha(cor));
     else if (nivel === 2) { const a = casinha(cor), b = casinha(cor); a.position.x = -0.15; b.position.x = 0.15; g.add(a, b); }
     else if (nivel === 3) g.add(torre(cor, 0.5));
@@ -308,11 +369,14 @@ export async function criar(container, op) {
     carregador.loadAsync(cfg.arquivo).then(gltf => {
       if (!vivo) return;
       const obj = gltf.scene, caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
-      const esc = cfg.altura / (tam.y || 1), c = caixa.getCenter(new THREE.Vector3());
+      const esc = cfg.nivel === undefined ? cfg.altura / (tam.y || 1)
+        : Math.min(ALTURA_DO_NIVEL[cfg.nivel] / (tam.y || 1), LARGURA_PREDIO / (tam.x || 1), FUNDO_PREDIO / (tam.z || 1));
+      const c = caixa.getCenter(new THREE.Vector3());
       obj.scale.setScalar(esc);
       obj.position.set(-c.x * esc, -caixa.min.y * esc, -c.z * esc);
       obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       modelos[nome] = new THREE.Group().add(obj);
+      modelos[nome].userData.tam = tam.clone().multiplyScalar(esc);   // largura, altura e fundo já na escala do tabuleiro
       if (nome === 'foliao') peoes.forEach((pe, j) => pe && trocarFigura(pe, j));
       else for (const i in predios) { cena.remove(predios[i].peca); delete predios[i]; }
       if (ultimo) desenhar(ultimo);
@@ -496,17 +560,18 @@ export async function criar(container, op) {
       }
     });
 
-    // Prédios
+    // Prédios: na borda de dentro do tabuleiro, fora da casa, para não cobrir o nome nem o peão
     for (let i = 0; i < 40; i++) {
-      const nivel = info.levels[i] || 0, dono = info.owners[i], atual = predios[i];
+      const construivel = PROPS[i] && PROPS[i].group < 8;
+      const nivel = info.levels[i] || 0, dono = construivel ? info.owners[i] : undefined, atual = predios[i];
       if (atual && atual.nivel === nivel && atual.dono === dono) continue;
-      if (atual) { cena.remove(atual.peca); delete predios[i]; }
-      if (!nivel || dono === undefined) continue;
-      const peca = pecaNivel(nivel, info.cores[dono]);
-      const dentro = paraDentro(i);
-      peca.position.copy(centroCasa(i)).addScaledVector(dentro, 0.3);
-      peca.rotation.y = Math.atan2(dentro.x, dentro.z);
-      cena.add(peca); predios[i] = { nivel, dono, peca };
+      if (atual) { if (atual.peca) cena.remove(atual.peca); delete predios[i]; }
+      if (dono === undefined) continue;
+      const peca = pecaNivel(nivel, info.cores[dono], i);
+      predios[i] = { nivel, dono, peca };
+      if (!peca) continue;
+      posicionarPredio(i, peca);
+      cena.add(peca);
     }
 
     // Destaques
@@ -544,6 +609,40 @@ export async function criar(container, op) {
     if (destaqueDestino.visible) destaqueDestino.material.opacity = 0.55 + 0.45 * Math.sin(agora / 140);
   }
 
+  // Afasta a construção da fileira de casas o bastante para que, vista da câmera inicial,
+  // o topo dela não cubra o nome da casa (só pode encostar na faixa de cor, até FOLGA).
+  const FOLGA = 0.08, VAO = 0.05, AFASTA_ESQUINA = 0.2, AFASTA_SELO = 0.12, VAO_SELO = 0.03;
+  const camInicial = camera.position.clone();
+  function posicionarPredio(i, peca) {
+    const dentro = paraDentro(i), { fundo, altura } = peca.userData;
+    const borda = centroCasa(i).addScaledVector(dentro, 0.5);   // borda de dentro da casa
+    // Casas vizinhas de uma esquina: tudo se afasta um pouco da esquina para não se amontoar com o outro lado
+    const lado = new THREE.Vector3();
+    if (i % 10 === 1 || i % 10 === 9) lado.copy(centroCasa(i).sub(centroCasa(i % 10 === 1 ? i - 1 : (i + 1) % 40)).setY(0).normalize());
+    // Selo: no chão, colado à borda de dentro da casa (como uma etiqueta da casa). Tamanho fixo na tela,
+    // então o tamanho no mundo depende da distância até a câmera.
+    const sp = peca.children.find(o => o.userData.selo);
+    const diam = sp ? escalaSelo * borda.distanceTo(camera.position) : 0;
+    // Quanto o topo do prédio "avança" para trás, sobre a casa, visto da câmera inicial
+    const topo = borda.clone(); topo.y = altura;
+    const desvio = topo.clone().sub(camInicial).multiplyScalar(altura / Math.max(1, camInicial.y - altura));
+    const invade = Math.max(0, -desvio.dot(dentro));
+    const recuo = Math.max(VAO + (sp ? diam * 1.05 : 0), invade - FOLGA);
+    peca.position.copy(borda).addScaledVector(dentro, recuo + fundo / 2).addScaledVector(lado, AFASTA_ESQUINA);
+    peca.rotation.y = Math.atan2(-dentro.x, -dentro.z);   // fachada (+Z do modelo) virada para a própria casa
+    if (sp) {
+      // ponto de apoio do selo do lado da casa; o selo cresce na tela para o lado de dentro do tabuleiro
+      const apoio = borda.clone().addScaledVector(dentro, VAO_SELO).addScaledVector(lado, AFASTA_SELO); apoio.y = 0.04;
+      const a = apoio.clone().project(camera), b = apoio.clone().add(dentro).project(camera);
+      const d = new THREE.Vector2(b.x - a.x, (b.y - a.y) * camera.aspect).normalize();   // sentido "para dentro" na tela
+      const m = Math.max(Math.abs(d.x), Math.abs(d.y));
+      sp.center.set(0.5 - 0.5 * d.x / m, 0.5 - 0.5 * d.y / m);
+      peca.updateMatrixWorld(true);
+      sp.position.copy(peca.worldToLocal(apoio));
+    }
+  }
+  const reposicionarPredios = () => { for (const i in predios) if (predios[i].peca) posicionarPredio(+i, predios[i].peca); };
+
   // ---------- Toque numa casa ----------
   const raio = new THREE.Raycaster(), ponteiro = new THREE.Vector2();
   let inicioToque = null;
@@ -567,6 +666,7 @@ export async function criar(container, op) {
     const w = container.clientWidth || 300, h = container.clientHeight || w;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     if (!mexeu) enquadrar();
+    ajustarSelos();
   };
   // Afasta ou aproxima a câmera até os 4 cantos do tabuleiro caberem na tela.
   // Refaz ao girar o celular (retrato/paisagem), até a pessoa mexer na câmera com o dedo.
@@ -584,6 +684,7 @@ export async function criar(container, op) {
     }
     camera.position.copy(controles.target).addScaledVector(dir, hi);
     controles.update();
+    camInicial.copy(camera.position); ajustarSelos(); reposicionarPredios();
   }
   const observador = new ResizeObserver(ajustar); observador.observe(container); ajustar();
 
@@ -615,6 +716,10 @@ export async function criar(container, op) {
     depurar: { camera, controles },
     // Para os testes: os 4 cantos do tabuleiro aparecem na tela?
     cantosNaTela: () => [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([x, z]) => { const p = new THREE.Vector3(x * LADO / 2, 0, z * LADO / 2).project(camera); return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1; }),
+    // Para os testes: construção desenhada em cada casa (nome da peça, nível, posição e altura)
+    predios: () => Object.fromEntries(Object.entries(predios).filter(([, p]) => p.peca).map(([i, p]) => [i, { peca: p.peca.userData.nome, nivel: p.nivel, x: p.peca.position.x, z: p.peca.position.z, altura: p.peca.userData.altura, selo: (p.peca.children.find(o => o.userData.selo) || {}).position?.y ?? null }])),
+    // Para os testes: ponto do tabuleiro (x, y, z) em pixels da área 3D
+    naTela: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     desempenho: () => ({ triangulos: renderer.info.render.triangles, chamadas: renderer.info.render.calls, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
     destruir() {
       vivo = false; cancelAnimationFrame(quadro); observador.disconnect(); controles.dispose();

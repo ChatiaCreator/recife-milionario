@@ -29,13 +29,22 @@ As oito peças são maquetes geométricas originais feitas no Blender. Os materi
 
 | Arquivo em `buildings/` | Peça | Uso no tabuleiro atual | Triângulos | KiB |
 |---|---|---|---:|---:|
-| `terreno.glb` | Terreno com piquetes | Variante para futura integração | 340 | 26 |
+| `terreno.glb` | Terreno com piquetes | Nível 0 · Terreno comprado (todas as casas construíveis) | 340 | 26 |
 | `casa.glb` | Casa popular com telhado de duas águas | Nível 1 · Casa | 412 | 36 |
-| `casa-colonial.glb` | Casa colonial com molduras claras | Variante para futura integração | 500 | 36 |
+| `casa-colonial.glb` | Casa colonial com molduras claras | Nível 1 · variante em Carmo, Alto da Sé, Olinda e Recife Antigo | 500 | 36 |
 | `sobrado.glb` | Sobrado com sacadas | Nível 2 · Sobrado | 716 | 55 |
 | `edificio.glb` | Edifício residencial com varandas | Nível 3 · Edifício | 812 | 60 |
-| `centro-comercial.glb` | Centro comercial com vitrines | Variante para futura integração | 564 | 41 |
-| `hotel.glb` | Hotel com marquise | Variante para futura integração | 808 | 61 |
+| `centro-comercial.glb` | Centro comercial com vitrines | Nível 1 · variante em Afogados, Encruzilhada e Casa Amarela (mercados) | 564 | 41 |
+| `hotel.glb` | Hotel com marquise | Nível 3 · variante em Marco Zero, Pina e Boa Viagem | 808 | 61 |
 | `complexo.glb` | Complexo empresarial com duas torres | Nível 4 · Complexo | 1.576 | 95 |
 
 Os quatro arquivos ativos substituem as construções provisórias pelo carregador existente. As quatro variantes podem ser integradas como opções visuais sem criar novos estágios de construção. As cores do proprietário continuam visíveis no contorno da casa do tabuleiro. Origem dos arquivos deste lote: Blender, materiais embutidos, sem consumo de créditos do Meshy.
+
+### Integração no tabuleiro 3D (`js/tabuleiro3d.js`)
+
+- **Variantes só de aparência:** a casa continua no mesmo nível, com o mesmo preço e aluguel. A escolha é fixa por bairro (tabela `VARIANTES`), igual em todos os aparelhos.
+- **Altura por nível:** cada peça é ajustada à altura do seu nível (`ALTURA_DO_NIVEL` = 0,16 · 0,48 · 0,70 · 0,92 · 1,20 casa), sem passar de 0,8 × 0,62 casa (`LARGURA_PREDIO`, `FUNDO_PREDIO`). Por isso o centro comercial ficou no nível 1 e o hotel no nível 3: nos outros níveis eles teriam de ficar largos demais para a altura.
+- **Posição:** a peça fica na borda de dentro do tabuleiro, fora da casa, com a fachada (+Z) virada para a casa. O afastamento é calculado pela altura e pela câmera inicial, para o topo não cobrir o nome. Nas casas vizinhas de uma esquina, a peça se afasta 0,2 da esquina (`AFASTA_ESQUINA`).
+- **Lote do dono:** uma placa fina na cor do dono fica embaixo de cada peça.
+- **Selo do nível:** bolinha na cor do dono com o número de 1 a 4, sempre com 14 px na tela (`TAM_SELO`), no chão, colada à borda de dentro da casa. O terreno não tem selo.
+- **Para ajustar escala e cores:** `ALTURA_DO_NIVEL`, `LARGURA_PREDIO`, `FUNDO_PREDIO`, `TAM_SELO` e a função `selo()` ficam no começo da seção de construções de `js/tabuleiro3d.js`.
