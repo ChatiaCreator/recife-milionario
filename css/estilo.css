@@ -22,3 +22,13 @@ button.verde{background:linear-gradient(#22a35e,#0f6b3a)}button.vermelho{backgro
 @media(max-width:600px){#aviso{bottom:110px}}
 .tile .tokens{position:absolute;left:0;right:0;bottom:1px;pointer-events:none}
 @media(max-width:600px){.tile small+.symbol{display:none}.tile .symbol{font-size:clamp(8px,2.6vw,14px)}.token{width:9px;height:9px}.token.turn-token{width:12px;height:12px}}
+
+/* ===== V0.5 multiplayer — estilo provisório mínimo (o visual final é do GPT) ===== */
+#lobby{min-height:100vh;background:center/cover;display:grid;place-items:center;padding:20px}
+.menu h3{color:#ffda73;margin:16px 0 4px;font-size:15px}
+.entrar-sala{display:flex;gap:6px;align-items:center}.entrar-sala input{flex:1;text-transform:uppercase;letter-spacing:.15em}.entrar-sala button{width:auto!important;margin-top:0!important}
+.codigo-sala{font-size:38px;font-weight:900;letter-spacing:.2em;color:#ffe08a;margin:8px 0}
+.botao-link{display:block;padding:12px;border-radius:10px;background:#1f9d55;color:#fff;font-weight:800;text-decoration:none;margin-top:8px}
+.lobby-jogador{background:#082c44;border-radius:8px;padding:8px;margin:4px 0;text-align:left}
+#lobbyOpcoes select{width:100%;padding:10px;margin:5px 0;border-radius:8px}
+#convite{color:#ffe08a;font-weight:800}

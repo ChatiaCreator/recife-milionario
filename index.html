@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recife Milionário • V0.4.5</title>
+<title>Recife Milionário • V0.5</title>
 <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
@@ -11,8 +11,18 @@
   <div class="menu">
     <img id="logo" src="img/logo.webp" alt="Recife Milionário">
     <h2>Do mangue ao milhão</h2>
-    <p>V0.4.5 • Você contra os bots</p>
+    <p>V0.5 • Jogue com os amigos ou contra os bots</p>
+    <p id="convite" class="hidden"></p>
     <input id="name" placeholder="Seu nome" maxlength="22" autocomplete="nickname">
+    <button id="resume" class="hidden">Continuar partida salva</button>
+    <button id="voltarSala" class="hidden">Voltar para a sala</button>
+    <h3>Jogar com amigos</h3>
+    <button id="criarSala" class="gold">CRIAR SALA</button>
+    <div class="entrar-sala">
+      <input id="codigoSala" placeholder="Código da sala" maxlength="5" autocomplete="off" autocapitalize="characters">
+      <button id="entrarSala">Entrar</button>
+    </div>
+    <h3>Jogar contra os bots</h3>
     <select id="count">
       <option value="2">2 jogadores</option><option value="3">3 jogadores</option>
       <option value="4" selected>4 jogadores</option><option value="5">5 jogadores</option>
@@ -23,9 +33,21 @@
       <option value="resenha" selected>Resenha (25 rodadas)</option>
       <option value="chaos">Caos Recifense (15 rodadas)</option>
     </select>
-    <button id="resume" class="hidden">Continuar partida salva</button>
-    <button id="start" class="gold">BORA JOGAR!</button>
+    <button id="start">JOGAR CONTRA OS BOTS</button>
     <p>Dinheiro fictício • Sem minigames</p>
+  </div>
+</div>
+
+<!-- Sala de espera do multiplayer -->
+<div id="lobby" class="hidden">
+  <div class="menu lobby">
+    <img src="img/logo.webp" alt="Recife Milionário">
+    <h2 id="lobbyTitulo">Sala</h2>
+    <p id="lobbyStatus"></p>
+    <div id="lobbyConvite"></div>
+    <div id="lobbyJogadores"></div>
+    <div id="lobbyOpcoes"></div>
+    <button id="lobbySair">Sair da sala</button>
   </div>
 </div>
 
@@ -59,6 +81,7 @@
       <details><summary>Como jogar</summary>
         <p>1. Jogue os dados. 2. Compre o imóvel livre ou recuse: ele vai a leilão entre os outros jogadores (quem recusou fica de fora), com lance inicial mínimo de metade do preço. 3. Pague aluguel se o imóvel for de outro jogador. 4. Complete um grupo para construir. 5. Encerre seu turno.</p>
         <p><b>Delegacia:</b> pague a fiança de R$ 50.000 antes de jogar ou tente tirar dupla. Na 3ª tentativa sem dupla, a fiança é cobrada e você anda.</p>
+        <p><b>Com amigos:</b> quem cria a sala é o anfitrião e precisa ficar com o jogo aberto. Se alguém cair, o jogo tenta reconectar sozinho; se demorar, um bot joga no lugar até a pessoa voltar.</p>
         <p><b>Negociação:</b> no seu turno, proponha trocas. Os bots também vão te fazer propostas quando precisarem de um imóvel seu.</p>
         <p><b>Falência:</b> se não conseguir pagar um jogador, seus imóveis vão para ele. Se a dívida for com o banco, os imóveis voltam a ficar livres. Nos modos Resenha e Caos, a primeira falência dá uma segunda chance de R$ 300.000.</p>
         <p>Vence quem tiver o maior patrimônio ao fim das rodadas, ou o último que sobrar.</p>
@@ -69,8 +92,10 @@
 </main>
 <div id="aviso" class="hidden" role="alert"></div>
 
+<script src="js/vendor/peerjs.min.js"></script>
 <script src="js/regras.js"></script>
 <script src="js/bots.js"></script>
+<script src="js/rede.js"></script>
 <script src="js/interface.js"></script>
 </body>
 </html>

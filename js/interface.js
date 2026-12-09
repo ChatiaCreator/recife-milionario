@@ -13,8 +13,9 @@
   const { NOMES, PROPS, IDS, ESTAGIOS, CARTAS, fmt } = R;
   const $ = id => document.getElementById(id);
 
-  const EU = 0;
+  let EU = 0;
   const CHAVE_SAVE = 'recife-v045-save', CHAVE_NOME = 'recife-nome';
+  const CHAVE_ANFITRIAO = 'recife-v05-anfitriao', CHAVE_CONVIDADO = 'recife-v05-convidado';
   const CORES_GRUPO = ['#87502d', '#79cde8', '#e27daf', '#e99b38', '#d65454', '#e6c246', '#329c64', '#325da8', '#9ba6ae', '#a4bfbf'];
   const CORES_JOG = ['#258eff', '#ef5350', '#44c57a', '#ffb436', '#b874ff', '#ff75b4', '#18cbd1', '#eee'];
   const ARTE = { 1: 'img/ibura.webp', 3: 'img/jordao.webp', 6: 'img/afogados.webp', 8: 'img/estancia.webp', 9: 'img/imbiribeira.webp', 11: 'img/arruda.webp' };
@@ -30,12 +31,22 @@
   let posVisual = null, trilha = [], dadosTemp = null, assinatura = '';
   const casas = [];        // referências das 40 casas (criadas uma vez só)
 
+  // ---------- Multiplayer ----------
+  // sala = null (partida contra bots) ou {papel: 'anfitriao' | 'convidado', codigo, ...}
+  // O ANFITRIÃO aplica as regras e manda o estado para todos; o CONVIDADO só envia ações.
+  let sala = null, conexao = null, esperando = false, pendente = null;
+  const fila = [];                       // anfitrião: ações que chegaram durante a animação dos dados
+  const ESPERA_DESCONECTADO = 25000;     // ms até um bot jogar no lugar de quem caiu
+  const souConvidado = () => !!sala && sala.papel === 'convidado';
+  const souAnfitriao = () => !!sala && sala.papel === 'anfitriao';
+  const online = j => !sala || !sala.presenca || sala.presenca[j] !== false;
+
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt !== undefined) e.textContent = txt; if (cls) e.className = cls; return e; };
   const botao = (txt, fn, ativo = true, cls) => { const b = el('button', txt, cls); b.disabled = !ativo; b.onclick = fn; return b; };
   const d6 = () => 1 + Math.floor(Math.random() * 6);
   const dormir = ms => new Promise(r => setTimeout(r, ms));
   const rapido = () => S && S.players[R.quemJoga(S) ?? 0] && S.players[R.quemJoga(S) ?? 0].isBot && $('speed').value === 'fast';
-  const vezLivre = () => S.turn === EU && R.quemJoga(S) === EU && !S.auction && !S.offer && !animando && (S.phase === 'roll' || S.phase === 'end');
+  const vezLivre = () => S.turn === EU && R.quemJoga(S) === EU && !S.auction && !S.offer && !animando && !esperando && (S.phase === 'roll' || S.phase === 'end');
 
   function avisar(msg) {
     const a = $('aviso'); a.textContent = msg; a.classList.remove('hidden');
@@ -43,22 +54,41 @@
   }
 
   // ---------- Envio de ações ----------
-  function enviar(acao) {
-    if (animando || !S) return false;
+  // Aplica uma ação neste aparelho (partida contra bots ou anfitrião). Devolve {ok, erro}.
+  function aplicar(acao) {
+    if (animando || !S) return { ok: false, erro: 'Aguarde a jogada terminar.' };
     if (acao.type === 'roll' && !acao.dice) acao.dice = [d6(), d6()];
     const r = R.aplicarAcao(S, acao);
-    if (!r.ok) {
-      if (S.players[acao.player] && !S.players[acao.player].isBot) avisar(r.erro);
-      else console.warn('Bot tentou ação inválida', acao, r.erro);
-      return false;
-    }
+    if (!r.ok) return r;
+    if (souAnfitriao()) transmitir(r.estado);   // todos animam os dados ao mesmo tempo
     if (acao.type === 'roll') animarRolagem(r.estado);
     else { S = r.estado; depois(); }
-    return true;
+    return r;
+  }
+
+  function enviar(acao) {
+    if (!S) return false;
+    if (souConvidado()) {
+      if (esperando || animando) return false;
+      esperando = conexao.enviar({ t: 'acao', acao });
+      if (!esperando) avisar('Sem conexão com o anfitrião. Tentando reconectar…');
+      atualizar();
+      return esperando;
+    }
+    const r = aplicar(acao);
+    if (!r.ok) {
+      if (acao.player === EU) avisar(r.erro);
+      else console.warn('Ação automática inválida', acao, r.erro);
+    }
+    return r.ok;
   }
   const minha = (type, extra) => enviar(Object.assign({ type, player: EU }, extra));
 
-  function depois() { salvar(); atualizar(); agendar(); }
+  function depois() {
+    salvar(); atualizar();
+    if (souAnfitriao()) { transmitir(S); processarFila(); }
+    agendar();
+  }
 
   // Ação segura caso um bot proponha algo inválido (evita travar a partida)
   function acaoReserva(id) {
@@ -69,14 +99,20 @@
     return { type: 'endTurn', player: id };
   }
 
+  // Faz os bots jogarem. No multiplayer, um bot também joga no lugar de quem
+  // está desconectado há mais de ESPERA_DESCONECTADO.
   function agendar() {
     clearTimeout(timer);
-    if (!S || animando || S.phase === 'over') return;
+    if (!S || animando || S.phase === 'over' || souConvidado()) return;
     const ator = R.quemJoga(S);
-    if (ator === null || !S.players[ator].isBot) return;
-    const atraso = rapido() ? 180 : S.auction ? 380 : 650;
+    if (ator === null) return;
+    let atraso;
+    if (S.players[ator].isBot) atraso = rapido() ? 180 : S.auction ? 380 : 650;
+    else if (souAnfitriao() && ator !== EU && !online(ator)) atraso = Math.max(800, ESPERA_DESCONECTADO - (Date.now() - (sala.offlineDesde[ator] || Date.now())));
+    else return;
     timer = setTimeout(() => {
       if (!S || animando || R.quemJoga(S) !== ator) return;
+      if (!S.players[ator].isBot && online(ator)) return; // a pessoa voltou
       const a = Bots.decidir(S, ator);
       if (!a || !enviar(a)) enviar(acaoReserva(ator));
     }, atraso);
@@ -103,24 +139,33 @@
       animando = false; posVisual = null; trilha = []; dadosTemp = null;
       S = novo; selecionado = S.players[S.turn].pos;
       depois();
+      if (pendente) { const p = pendente; pendente = null; receberEstado(p); }
     }
   }
 
   // ---------- Salvar / continuar ----------
+  // Só quem roda as regras salva (partida contra bots ou anfitrião).
+  // O anfitrião também guarda o código da sala e as "senhas" de cada amigo para reabrir a mesma sala.
   function salvar() {
-    if (animando || !S) return;
+    if (animando || !S || souConvidado()) return;
     try {
-      if (S.phase === 'over') localStorage.removeItem(CHAVE_SAVE);
-      else localStorage.setItem(CHAVE_SAVE, JSON.stringify(S));
+      if (S.phase === 'over') { localStorage.removeItem(CHAVE_SAVE); localStorage.removeItem(CHAVE_ANFITRIAO); return; }
+      localStorage.setItem(CHAVE_SAVE, JSON.stringify(S));
+      if (souAnfitriao()) localStorage.setItem(CHAVE_ANFITRIAO, JSON.stringify({ codigo: sala.codigo, tokens: sala.tokens, n: S.n }));
+      else localStorage.removeItem(CHAVE_ANFITRIAO);
     } catch (e) { /* modo anônimo ou sem espaço: segue sem salvar */ }
   }
   function lerSave() {
     try {
       const s = JSON.parse(localStorage.getItem(CHAVE_SAVE));
-      if (s && s.versao === '0.4.5' && Array.isArray(s.players) && s.players.length >= 2 && s.phase !== 'over') return s;
+      if (s && ['0.4.5', '0.5'].includes(s.versao) && Array.isArray(s.players) && s.players.length >= 2 && s.phase !== 'over') {
+        const a = JSON.parse(localStorage.getItem(CHAVE_ANFITRIAO) || 'null');
+        return { estado: s, anfitriao: a && a.n === s.n ? a : null };
+      }
     } catch (e) { }
     return null;
   }
+  const lerConvidado = () => { try { return JSON.parse(localStorage.getItem(CHAVE_CONVIDADO) || 'null'); } catch (e) { return null; } };
 
   // ---------- Tabuleiro (criado uma vez) ----------
   function criarTabuleiro() {
@@ -190,7 +235,7 @@
     });
     pintarPeoes();
     pintarDados(animando);
-    $('round').textContent = 'Rodada ' + Math.min(S.round, S.limit) + '/' + S.limit;
+    $('round').textContent = 'Rodada ' + Math.min(S.round, S.limit) + '/' + S.limit + (sala ? ' • Sala ' + sala.codigo + (souConvidado() && !sala.conectado ? ' • 📴 reconectando…' : '') : '');
     atualizarJogadores();
     atualizarGuia();
     $('message').textContent = S.message;
@@ -215,7 +260,7 @@
       const e = el('div', undefined, 'player' + (j === S.turn ? ' active' : '') + (p.dead ? ' faliu' : ''));
       e.style.borderLeftColor = CORES_JOG[j];
       const av = el('span', String(j + 1), 'avatar'); av.style.background = CORES_JOG[j];
-      const tags = [p.preso && '🚓 preso', p.shield && '🛡️ proteção', p.boost && '⚡ aluguel x2', p.discount && '🏷️ desconto', p.skip && '⏸️ perde turno'].filter(Boolean).join(' ');
+      const tags = [sala && !p.isBot && !online(j) && '📴 desconectado', p.preso && '🚓 preso', p.shield && '🛡️ proteção', p.boost && '⚡ aluguel x2', p.discount && '🏷️ desconto', p.skip && '⏸️ perde turno'].filter(Boolean).join(' ');
       e.append(av, el('b', p.name + (j === EU ? ' (você)' : '')), el('div', p.dead ? 'Faliu' : fmt(p.cash)), el('small', 'Patrimônio: ' + fmt(R.patrimonio(S, j))));
       if (tags) e.append(el('span', tags, 'tags'));
       box.append(e);
@@ -240,7 +285,7 @@
 
   function atualizarBotoes() {
     const ator = R.quemJoga(S), me = S.players[EU];
-    const minhaVez = ator === EU && S.turn === EU && !animando && !S.offer && !S.auction && S.phase !== 'over';
+    const minhaVez = ator === EU && S.turn === EU && !animando && !esperando && !S.offer && !S.auction && S.phase !== 'over';
     const compra = minhaVez && S.phase === 'buy';
     const roll = $('roll'), fianca = $('payJail'), comprar = $('buy'), fim = $('end');
     roll.classList.toggle('hidden', !(minhaVez && S.phase === 'roll'));
@@ -390,33 +435,248 @@
     quem.onchange = montar; montar();
   }
 
+  // ---------- Salas (multiplayer) ----------
+  const nomeDigitado = () => { const n = $('name').value.trim() || 'Jogador'; try { localStorage.setItem(CHAVE_NOME, n); } catch (e) { } return n; };
+  const linkConvite = c => location.origin + location.pathname + '?sala=' + c;
+  const novoToken = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const telas = ['menu', 'lobby', 'game'];
+  const mostrarTela = id => telas.forEach(t => $(t).classList.toggle('hidden', t !== id));
+  const ERROS_REDE = {
+    'sala-nao-encontrada': 'Sala não encontrada. Confira o código ou peça um link novo ao anfitrião.',
+    'sem-conexao': 'Não deu para conectar com o anfitrião. Tentem os dois no mesmo Wi-Fi ou troquem de rede.',
+    'rede': 'Sem internet ou servidor de salas fora do ar. Tente de novo.',
+    'codigo-em-uso': 'Essa sala já está aberta em outro aparelho ou aba.'
+  };
+
+  function transmitir(estado) {
+    if (!souAnfitriao()) return;
+    sala.conns.forEach((c, i) => { if (c) conexao.enviar(c, { t: 'estado', estado, presenca: sala.presenca, lugar: i }); });
+  }
+  function transmitirLobby() {
+    sala.conns.forEach(c => { if (c) conexao.enviar(c, { t: 'lobby', jogadores: sala.lobby.map(j => j.nome) }); });
+  }
+  function processarFila() {
+    while (fila.length && !animando) {
+      const { conn, acao } = fila.shift();
+      const r = aplicar(acao);
+      if (!r.ok) conexao.enviar(conn, { t: 'erro', msg: r.erro });
+    }
+  }
+
+  // Anfitrião: cria a sala nova ou reabre a sala salva (salvo = {codigo, tokens})
+  function criarSala(salvo) {
+    if (!window.Peer) { avisar('Não foi possível carregar o multiplayer. Verifique a internet.'); return; }
+    const codigo = salvo ? salvo.codigo : Rede.gerarCodigo();
+    EU = 0;
+    sala = {
+      papel: 'anfitriao', codigo, conectado: true, conns: [], offlineDesde: {},
+      tokens: salvo ? salvo.tokens : ['anfitriao'],
+      lobby: salvo ? null : [{ nome: nomeDigitado(), token: 'anfitriao' }],
+      presenca: salvo ? S.players.map((p, i) => i === 0 || p.isBot) : [true]
+    };
+    if (salvo) S.players.forEach((p, i) => { if (!online(i)) sala.offlineDesde[i] = Date.now(); });
+    conexao = Rede.criarSala(codigo, {
+      pronto() { if (S) atualizar(); else desenharLobby(); },
+      erro(tipo) {
+        if (tipo === 'codigo-em-uso' && !salvo && !S) { conexao.fechar(); criarSala(); return; } // código repetido: sorteia outro
+        avisar(ERROS_REDE[tipo] || 'Problema de conexão.');
+        if (!S) desenharLobby(ERROS_REDE[tipo]);
+      },
+      conectou() { },
+      mensagem: anfitriaoRecebe,
+      saiu: anfitriaoSaiu
+    });
+    if (salvo) abrirJogo(); else desenharLobby('Abrindo a sala…');
+  }
+
+  function anfitriaoRecebe(conn, msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.t === 'entrar') {
+      const nome = String(msg.nome || 'Amigo').trim().slice(0, 22) || 'Amigo';
+      let lugar = msg.token ? sala.tokens.indexOf(msg.token) : -1;
+      let token = msg.token;
+      if (lugar <= 0) {
+        if (S) { conexao.enviar(conn, { t: 'recusado', motivo: 'Essa partida já começou.' }); return; }
+        if (sala.lobby.length >= 8) { conexao.enviar(conn, { t: 'recusado', motivo: 'A sala está cheia (8 jogadores).' }); return; }
+        token = novoToken();
+        sala.lobby.push({ nome, token }); sala.tokens.push(token); sala.presenca.push(true);
+        lugar = sala.lobby.length - 1;
+      }
+      const antiga = sala.conns[lugar];
+      sala.conns[lugar] = conn; conn.lugar = lugar;
+      if (antiga && antiga !== conn) { try { antiga.close(); } catch (e) { } }
+      sala.presenca[lugar] = true; delete sala.offlineDesde[lugar];
+      conexao.enviar(conn, { t: 'bemvindo', token, codigo: sala.codigo });
+      if (S) { transmitir(S); atualizar(); agendar(); }
+      else { transmitirLobby(); desenharLobby(); }
+      return;
+    }
+    if (msg.t === 'acao' && S && msg.acao && typeof msg.acao === 'object' && sala.conns[conn.lugar] === conn) {
+      const acao = Object.assign({}, msg.acao, { player: conn.lugar }); // ninguém joga no lugar de outro
+      delete acao.dice;                                                  // os dados são sorteados aqui
+      if (animando) { fila.push({ conn, acao }); return; }
+      const r = aplicar(acao);
+      if (!r.ok) conexao.enviar(conn, { t: 'erro', msg: r.erro });
+    }
+  }
+
+  function anfitriaoSaiu(conn) {
+    const lugar = conn.lugar;
+    if (lugar === undefined || sala.conns[lugar] !== conn) return;
+    if (!S) {
+      // ainda na sala de espera: tira o jogador da lista
+      sala.lobby.splice(lugar, 1); sala.tokens.splice(lugar, 1); sala.conns.splice(lugar, 1); sala.presenca.splice(lugar, 1);
+      sala.conns.forEach((c, i) => { if (c) c.lugar = i; });
+      transmitirLobby(); desenharLobby();
+      return;
+    }
+    sala.conns[lugar] = null; sala.presenca[lugar] = false; sala.offlineDesde[lugar] = Date.now();
+    transmitir(S); atualizar(); agendar();
+  }
+
+  function comecarSala() {
+    const bots = +$('lobbyBots').value, humanos = sala.lobby.length;
+    if (humanos + bots < 2) { avisar('Espere um amigo entrar ou adicione um bot.'); return; }
+    const jogadores = [...sala.lobby.map(j => ({ name: j.nome, isBot: false })), ...Array.from({ length: bots }, (_, i) => ({ name: 'Bot ' + (i + 1), isBot: true }))];
+    S = R.criarPartida({ jogadores, mode: $('lobbyModo').value });
+    sala.presenca = jogadores.map((j, i) => j.isBot || i === 0 || !!sala.conns[i]);
+    abrirJogo();
+  }
+
+  // Convidado
+  function entrarSala(codigoDigitado) {
+    const codigo = Rede.limparCodigo(codigoDigitado);
+    if (codigo.length !== 5) { avisar('O código da sala tem 5 letras ou números.'); return; }
+    if (!window.Peer) { avisar('Não foi possível carregar o multiplayer. Verifique a internet.'); return; }
+    const salvo = lerConvidado();
+    sala = { papel: 'convidado', codigo, conectado: false, token: salvo && salvo.codigo === codigo ? salvo.token : null, lobby: [], presenca: [] };
+    desenharLobby('Conectando na sala…');
+    conexao = Rede.entrarSala(codigo, {
+      abriu() { sala.conectado = true; conexao.enviar({ t: 'entrar', nome: nomeDigitado(), token: sala.token }); },
+      mensagem: convidadoRecebe,
+      caiu() { sala.conectado = false; esperando = false; if (S) { avisar('Conexão perdida. Reconectando…'); atualizar(); } else desenharLobby('Conexão perdida. Reconectando…'); },
+      erro(tipo) { sala.conectado = false; if (S) avisar(ERROS_REDE[tipo]); else desenharLobby(ERROS_REDE[tipo] || 'Problema de conexão.', true); }
+    });
+  }
+
+  function convidadoRecebe(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'bemvindo') {
+      sala.token = m.token;
+      try { localStorage.setItem(CHAVE_CONVIDADO, JSON.stringify({ codigo: sala.codigo, token: m.token })); } catch (e) { }
+    } else if (m.t === 'lobby') {
+      sala.lobby = m.jogadores.map(nome => ({ nome }));
+      if (!S) desenharLobby();
+    } else if (m.t === 'estado') {
+      EU = m.lugar; sala.presenca = m.presenca || [];
+      if (!S) { S = m.estado; abrirJogo(); }
+      else receberEstado(m.estado);
+      if (m.estado.phase === 'over') { try { localStorage.removeItem(CHAVE_CONVIDADO); } catch (e) { } }
+    } else if (m.t === 'erro') {
+      esperando = false; avisar(m.msg); if (S) atualizar();
+    } else if (m.t === 'recusado') {
+      conexao.fechar(); sala = null;
+      try { localStorage.removeItem(CHAVE_CONVIDADO); } catch (e) { }
+      mostrarTela('menu'); avisar(m.motivo || 'Não foi possível entrar na sala.');
+    }
+  }
+
+  function receberEstado(novo) {
+    if (animando) { pendente = novo; return; }
+    if (S && novo.n <= S.n) { atualizar(); return; }   // nada novo (só presença dos jogadores)
+    esperando = false;
+    if (novo.ultimaAcao === 'roll' && S) animarRolagem(novo);
+    else { S = novo; assinatura = ''; atualizar(); }
+  }
+
+  function desenharLobby(status, comVoltar) {
+    mostrarTela('lobby');
+    const host = souAnfitriao();
+    $('lobbyTitulo').textContent = 'Sala ' + sala.codigo;
+    $('lobbyStatus').textContent = status || (host ? 'Convide seus amigos e comece quando todos entrarem.' : 'Você está na sala! Aguarde o anfitrião começar a partida.');
+
+    const convite = $('lobbyConvite'); convite.replaceChildren();
+    if (host && !status) {
+      const link = linkConvite(sala.codigo);
+      const texto = 'Bora jogar Recife Milionário! Entra na minha sala: ' + link + ' (código ' + sala.codigo + ')';
+      const zap = el('a', 'Convidar pelo WhatsApp', 'botao-link'); zap.href = 'https://wa.me/?text=' + encodeURIComponent(texto); zap.target = '_blank'; zap.rel = 'noopener';
+      convite.append(el('div', sala.codigo, 'codigo-sala'), zap,
+        botao('Copiar link do convite', () => {
+          const ok = () => avisar('Link copiado!');
+          if (navigator.clipboard) navigator.clipboard.writeText(link).then(ok, () => prompt('Copie o link:', link));
+          else prompt('Copie o link:', link);
+        }));
+      if (navigator.share) convite.append(botao('Compartilhar…', () => navigator.share({ title: 'Recife Milionário', text: texto }).catch(() => { })));
+    }
+
+    const lista = $('lobbyJogadores'); lista.replaceChildren();
+    if (sala.lobby && sala.lobby.length) {
+      lista.append(el('h3', 'Jogadores na sala (' + sala.lobby.length + '/8)'));
+      sala.lobby.forEach((j, i) => lista.append(el('div', (i === 0 ? '👑 ' : '🟢 ') + j.nome + (host && i === 0 ? ' (você)' : ''), 'lobby-jogador')));
+    }
+
+    const opcoes = $('lobbyOpcoes'); opcoes.replaceChildren();
+    if (host && !status) {
+      const modoAntes = $('lobbyModo') ? $('lobbyModo').value : 'resenha', botsAntes = $('lobbyBots') ? $('lobbyBots').value : '0';
+      const modo = el('select'); modo.id = 'lobbyModo';
+      [['classic', 'Clássico (até 40 rodadas)'], ['resenha', 'Resenha (25 rodadas)'], ['chaos', 'Caos Recifense (15 rodadas)']].forEach(([v, t]) => { const o = el('option', t); o.value = v; modo.append(o); });
+      modo.value = modoAntes;
+      const bots = el('select'); bots.id = 'lobbyBots';
+      for (let n = 0; n <= 8 - sala.lobby.length; n++) { const o = el('option', n === 0 ? 'Sem bots' : n + (n === 1 ? ' bot' : ' bots')); o.value = n; bots.append(o); }
+      bots.value = Math.min(+botsAntes, 8 - sala.lobby.length);
+      opcoes.append(modo, bots, botao('COMEÇAR PARTIDA', comecarSala, true, 'gold'));
+    }
+    $('lobbySair').textContent = comVoltar ? 'Voltar ao menu' : 'Sair da sala';
+  }
+
+  function sair() {
+    if (sala && S && S.phase !== 'over' && !confirm(souAnfitriao() ? 'Sair? A partida fica salva neste aparelho e você pode reabrir a sala em "Continuar partida salva".' : 'Sair da partida? Você pode voltar depois pelo menu.')) return;
+    if (conexao) conexao.fechar();
+    location.href = location.pathname;
+  }
+
   // ---------- Menu ----------
   function comecar() {
-    const nome = $('name').value.trim() || 'Jogador';
-    try { localStorage.setItem(CHAVE_NOME, nome); } catch (e) { }
+    const nome = nomeDigitado();
     const n = +$('count').value;
-    const jogadores = Array.from({ length: n }, (_, i) => i === EU ? { name: nome, isBot: false } : { name: 'Bot ' + i, isBot: true });
+    const jogadores = Array.from({ length: n }, (_, i) => i === 0 ? { name: nome, isBot: false } : { name: 'Bot ' + i, isBot: true });
+    EU = 0; sala = null;
     S = R.criarPartida({ jogadores, mode: $('mode').value });
     abrirJogo();
   }
 
   function abrirJogo() {
-    $('menu').classList.add('hidden'); $('game').classList.remove('hidden');
+    mostrarTela('game');
     criarTabuleiro(); assinatura = ''; selecionado = S.players[EU].pos || 1;
     depois();
   }
 
-  $('menu').style.backgroundImage = 'linear-gradient(90deg,#06263c55,transparent),url(img/menu.webp)';
+  $('menu').style.backgroundImage = $('lobby').style.backgroundImage = 'linear-gradient(90deg,#06263c55,transparent),url(img/menu.webp)';
   try { $('name').value = localStorage.getItem(CHAVE_NOME) || ''; } catch (e) { }
-  if (lerSave()) $('resume').classList.remove('hidden');
+  const save = lerSave();
+  if (save) { $('resume').classList.remove('hidden'); if (save.anfitriao) $('resume').textContent = 'Reabrir sala ' + save.anfitriao.codigo + ' (partida salva)'; }
+  const convidado = lerConvidado();
+  if (convidado) { $('voltarSala').classList.remove('hidden'); $('voltarSala').textContent = 'Voltar para a sala ' + convidado.codigo; }
+  const codigoUrl = Rede.limparCodigo(new URLSearchParams(location.search).get('sala'));
+  if (codigoUrl.length === 5) { $('codigoSala').value = codigoUrl; $('convite').textContent = '🎉 Você foi convidado para a sala ' + codigoUrl + '! Digite seu nome e toque em Entrar.'; $('convite').classList.remove('hidden'); }
+
   $('start').onclick = comecar;
-  $('resume').onclick = () => { const s = lerSave(); if (!s) { avisar('Não foi possível recuperar a partida.'); return; } S = s; abrirJogo(); };
-  $('toMenu').onclick = () => location.reload();
+  $('resume').onclick = () => {
+    const s = lerSave(); if (!s) { avisar('Não foi possível recuperar a partida.'); return; }
+    S = s.estado;
+    if (s.anfitriao) criarSala(s.anfitriao); else { sala = null; EU = 0; abrirJogo(); }
+  };
+  $('criarSala').onclick = () => { S = null; criarSala(); };
+  $('entrarSala').onclick = () => entrarSala($('codigoSala').value);
+  $('codigoSala').onkeydown = e => { if (e.key === 'Enter') entrarSala($('codigoSala').value); };
+  $('voltarSala').onclick = () => entrarSala(convidado.codigo);
+  $('lobbySair').onclick = sair;
+  $('toMenu').onclick = sair;
   $('roll').onclick = () => minha('roll');
   $('payJail').onclick = () => minha('payJail');
   $('buy').onclick = () => minha('buy');
   $('end').onclick = () => minha(S.phase === 'buy' ? 'auction' : 'endTurn');
 
   // Usado pelos testes automáticos
-  window.__jogo = { estado: () => S, enviar, EU };
+  window.__jogo = { estado: () => S, enviar, eu: () => EU, sala: () => sala };
 })();

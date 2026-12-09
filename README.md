@@ -1,6 +1,6 @@
 # Recife Milionário
 
-Jogo de tabuleiro de compra e venda de imóveis com os bairros do Recife. Versão atual: **V0.4.5** (você contra os bots).
+Jogo de tabuleiro de compra e venda de imóveis com os bairros do Recife. Versão atual: **V0.5** (com amigos online ou contra os bots).
 
 Para jogar, abra o `index.html` pelo GitHub Pages ou num servidor local. As imagens ficam na pasta `img/`, então o arquivo precisa estar junto com as pastas.
 
@@ -12,7 +12,9 @@ Para jogar, abra o `index.html` pelo GitHub Pages ou num servidor local. As imag
 | `css/estilo.css` | Visual |
 | `js/regras.js` | **Todas as regras do jogo.** Não mexe na tela. Recebe ações (`{type:'buy', player:0}`) e devolve o novo estado. Roda no navegador e no Node (servidor). |
 | `js/bots.js` | Decisões dos bots. Devolve ações no mesmo formato de um jogador humano. |
-| `js/interface.js` | Desenha o estado e transforma cliques em ações. |
+| `js/interface.js` | Desenha o estado, transforma cliques em ações e cuida das salas (anfitrião/convidado). |
+| `js/rede.js` | Conexão entre os celulares (criar sala, entrar, reconectar, sinal de vida). |
+| `js/vendor/peerjs.min.js` | Biblioteca PeerJS 1.5.5 (licença MIT em `peerjs.LICENSE`). |
 | `img/` | Ilustrações (antes ficavam embutidas no HTML em base64) |
 | `testes/simular.js` | Simula centenas de partidas para testar regras e balanceamento |
 
@@ -36,16 +38,11 @@ Isso mostra, para cada modo, a média de rodadas, falências, construções e tr
 - **Visual:** nomes não quebram mais no meio da palavra, o evento mostra os bairros afetados e faz as casas piscarem, imóveis sem ilustração ganharam emoji e cor do grupo, e o nome do jogador é lembrado.
 - **Desempenho:** o tabuleiro é criado uma vez e só atualizado; as imagens viraram arquivos (o HTML caiu de 1,5 MB para poucos KB).
 
-## Plano para a V0.5 (multiplayer)
+## Como funciona o multiplayer (V0.5)
 
-Como `js/regras.js` já funciona sozinho, o servidor pode rodar o mesmo arquivo:
-
-1. O celular manda uma ação → o servidor chama `aplicarAcao` → se valer, envia o novo estado para todos na sala.
-2. O servidor sorteia os dados e guarda o estado; ninguém consegue trapacear editando o próprio navegador.
-3. Reconexão: quem volta recebe o estado completo.
-4. Quem cair ou demorar demais é substituído por um bot (`Bots.decidir`), com tempo limite por turno.
-
-Opções de hospedagem para comparar:
-
-- **PartyKit / Cloudflare Durable Objects (recomendado):** cada sala é um pequeno servidor JavaScript que roda o `regras.js` de verdade. Tem plano gratuito e funciona com o site no GitHub Pages.
-- **Supabase Realtime ou Firebase:** mais fáceis de começar, mas sem servidor próprio as regras ficariam nos celulares e seria mais fácil trapacear.
+- Quem toca em **CRIAR SALA** vira o **anfitrião**: o celular dele roda o `regras.js`, sorteia os dados e manda o estado da partida para todos.
+- Os amigos entram pelo link do convite (`?sala=CODIGO`) ou digitando o código de 5 letras. Eles só enviam ações; o anfitrião confere se cada ação é válida e se é a vez de quem mandou.
+- A conexão é direta entre os aparelhos (WebRTC, via PeerJS). O servidor público e gratuito do PeerJS só serve para os aparelhos se encontrarem pelo código. Não precisa de conta nem de servidor próprio.
+- **Reconexão:** cada aparelho manda um sinal de vida a cada 3 s. Quem cair aparece como 📴 desconectado; depois de 25 s sem voltar, um bot joga no lugar dele até ele voltar pelo botão "Voltar para a sala".
+- **Se o anfitrião sair:** a partida fica salva no aparelho dele. Ao tocar em "Reabrir sala", a mesma sala volta e os amigos se reconectam sozinhos.
+- **Limites conhecidos:** o anfitrião precisa manter o jogo aberto. Em algumas redes móveis a conexão direta pode falhar (o jogo avisa); se acontecer com frequência, o próximo passo é um servidor de retransmissão (TURN) ou um servidor próprio (PartyKit/Cloudflare) rodando o mesmo `regras.js`.

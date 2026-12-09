@@ -19,9 +19,10 @@ Regras do combinado:
 
 - `js/regras.js`: todas as regras; nada de DOM. `aplicarAcao(estado, acao)` e `quemJoga(estado)`. Roda no navegador e no Node, para o servidor do multiplayer.
 - `js/bots.js`: `Bots.decidir(estado, id)` devolve uma ação.
-- `js/interface.js`: desenha o estado e envia ações. `EU` é o jogador deste aparelho.
+- `js/interface.js`: desenha o estado e envia ações. `EU` é o jogador deste aparelho. Também cuida das salas: o anfitrião aplica as ações (`aplicar`) e transmite o estado; o convidado só envia ações.
+- `js/rede.js`: PeerJS (anfitrião/convidado, reconexão, ping). Não conhece as regras.
 - `testes/simular.js`: `node testes/simular.js 200 4` simula partidas. Rode após mudar regras ou bots; a estratégia "só leilão" não pode vencer mais que o justo.
 
 ## Roteiro
 
-V0.5 multiplayer (PartyKit/Cloudflare rodando `regras.js` no servidor) → V0.6 modelos 3D do Meshy → V0.7 câmera e animações → V0.8 locutor e efeitos sonoros → V0.9 testes e balanceamento → V1.0 lançamento.
+V0.5 multiplayer (feito: anfitrião + PeerJS) → V0.6 modelos 3D do Meshy → V0.7 câmera e animações → V0.8 locutor e efeitos sonoros → V0.9 testes e balanceamento → V1.0 lançamento.

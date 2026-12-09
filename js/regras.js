@@ -426,12 +426,14 @@
     if (acao.type !== 'roll') s.lastMove = null;
     const erro = ACOES[acao.type](s, acao);
     if (erro) return { ok: false, estado, erro };
+    s.n = (estado.n || 0) + 1;          // número da jogada: os celulares usam para saber o que é novo
+    s.ultimaAcao = acao.type;           // a interface anima os dados quando for 'roll'
     return { ok: true, estado: s };
   }
 
   function criarPartida({ jogadores, mode = 'resenha', seed }) {
     const s = {
-      versao: '0.4.5', mode, limit: LIMITE_RODADAS[mode] || 25,
+      versao: '0.5', mode, limit: LIMITE_RODADAS[mode] || 25,
       players: jogadores.map((j, i) => ({
         id: i, name: j.name, isBot: !!j.isBot, cash: DINHEIRO_INICIAL, pos: 0, dead: false, skip: 0,
         preso: false, tentativas: 0, hand: [], used: false, propostas: 0, rescue: false, shield: false, discount: false, boost: false
