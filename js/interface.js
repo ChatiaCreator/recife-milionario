@@ -31,6 +31,55 @@
   let posVisual = null, trilha = [], dadosTemp = null, assinatura = '';
   const casas = [];        // referências das 40 casas (criadas uma vez só)
 
+  // ---------- Visão 3D (V0.6) ----------
+  // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
+  const CHAVE_VISAO = 'recife-visao';
+  let vista3d = null, abrindo3d = false, dadosRolando = false;
+  function info3d() {
+    const posDe = j => posVisual && posVisual[j] !== undefined ? posVisual[j] : S.players[j].pos;
+    return {
+      jogadores: S.players.map((p, j) => ({ pos: posDe(j), dead: p.dead })),
+      vez: S.turn, atual: posDe(S.turn), trilha, selecionado,
+      owners: S.owners, levels: S.levels, mortgages: S.mortgages,
+      eventoGrupo: S.event ? S.event.group : null, cores: CORES_JOG,
+      dados: dadosTemp || S.dice, rolando: dadosRolando,
+    };
+  }
+  function desenhar3d() { if (vista3d && S) vista3d.desenhar(info3d()); }
+  function pintarBotao3d() { $('visao3d').textContent = vista3d || abrindo3d ? 'Ver em 2D' : 'Ver em 3D'; }
+  async function ligar3d() {
+    if (vista3d || abrindo3d) return;
+    abrindo3d = true; pintarBotao3d();
+    const caixa = $('board3d');
+    caixa.classList.remove('hidden'); $('board').classList.add('hidden');
+    caixa.style.cssText = 'aspect-ratio:5/4;width:100%;border-radius:17px;overflow:hidden;background:radial-gradient(#2a6b8c,#082b43)'; // provisório: o GPT pode estilizar .board3d
+    try {
+      const teste = document.createElement('canvas');
+      if (!(teste.getContext('webgl2') || teste.getContext('webgl'))) throw new Error('sem WebGL');
+      const m = await import(new URL('js/tabuleiro3d.js', document.baseURI).href);
+      const v = await m.criar(caixa, {
+        NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
+        rotulo: i => ROTULO[i] || NOMES[i],
+        aoTocarCasa: i => { selecionado = i; atualizarDetalhe(); atualizarGestao(); },
+      });
+      if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
+      vista3d = v; desenhar3d();
+      try { localStorage.setItem(CHAVE_VISAO, '3d'); } catch (e) { }
+    } catch (e) {
+      console.warn('Visão 3D indisponível:', e);
+      avisar('Não foi possível abrir o 3D neste aparelho. Continuando em 2D.');
+      desligar3d(); return;
+    } finally { abrindo3d = false; pintarBotao3d(); }
+  }
+  function desligar3d() {
+    abrindo3d = false;
+    if (vista3d) { vista3d.destruir(); vista3d = null; }
+    $('board3d').classList.add('hidden'); $('board').classList.remove('hidden');
+    try { localStorage.setItem(CHAVE_VISAO, '2d'); } catch (e) { }
+    pintarBotao3d(); pintarDados(animando);
+  }
+  const quer3d = () => { try { return localStorage.getItem(CHAVE_VISAO) === '3d'; } catch (e) { return false; } };
+
   // ---------- Multiplayer ----------
   // sala = null (partida contra bots) ou {papel: 'anfitriao' | 'convidado', codigo, ...}
   // O ANFITRIÃO aplica as regras e manda o estado para todos; o CONVIDADO só envia ações.
@@ -200,6 +249,7 @@
   }
 
   function pintarDados(rolando, total) {
+    dadosRolando = !!rolando;
     const d = $('dice'); if (!d) return;
     d.replaceChildren(); d.classList.toggle('rolling', rolando);
     for (const n of (dadosTemp || S.dice)) {
@@ -207,6 +257,7 @@
     }
     const soma = total || (!animando && S.last);
     if (!rolando && soma) d.append(el('b', '= ' + soma));
+    desenhar3d();
   }
 
   function pintarPeoes() {
@@ -222,6 +273,7 @@
         k.style.background = CORES_JOG[j]; k.title = p.name; c.peoes.append(k);
       });
     });
+    desenhar3d();
   }
 
   // ---------- Atualização da tela ----------
@@ -349,7 +401,7 @@
 
   function atualizarDetalhe() {
     const i = selecionado, q = PROPS[i], d = $('detail');
-    d.replaceChildren();
+    d.replaceChildren(); desenhar3d();
     if (ARTE[i]) { const im = el('img', undefined, 'property-art'); im.src = ARTE[i]; im.alt = NOMES[i]; d.append(im); }
     d.append(el('b', NOMES[i]), el('div', q ? 'Compra: ' + fmt(q.price) : 'Casa especial'));
     if (!q) return;
@@ -649,6 +701,7 @@
     mostrarTela('game');
     criarTabuleiro(); assinatura = ''; selecionado = S.players[EU].pos || 1;
     depois();
+    if (quer3d()) ligar3d();
   }
 
   $('menu').style.backgroundImage = $('lobby').style.backgroundImage = 'linear-gradient(90deg,#06263c55,transparent),url(img/menu.webp)';
@@ -672,11 +725,12 @@
   $('voltarSala').onclick = () => entrarSala(convidado.codigo);
   $('lobbySair').onclick = sair;
   $('toMenu').onclick = sair;
+  $('visao3d').onclick = () => vista3d || abrindo3d ? desligar3d() : ligar3d();
   $('roll').onclick = () => minha('roll');
   $('payJail').onclick = () => minha('payJail');
   $('buy').onclick = () => minha('buy');
   $('end').onclick = () => minha(S.phase === 'buy' ? 'auction' : 'endTurn');
 
   // Usado pelos testes automáticos
-  window.__jogo = { estado: () => S, enviar, eu: () => EU, sala: () => sala };
+  window.__jogo = { estado: () => S, enviar, eu: () => EU, sala: () => sala, vista3d: () => vista3d };
 })();

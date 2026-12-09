@@ -1,6 +1,6 @@
 # Recife Milionário
 
-Jogo de tabuleiro de compra e venda de imóveis com os bairros do Recife. Versão atual: **V0.5** (com amigos online ou contra os bots).
+Jogo de tabuleiro de compra e venda de imóveis com os bairros do Recife. Versão atual: **V0.6** (com amigos online ou contra os bots, tabuleiro em 2D ou 3D).
 
 Para jogar, abra o `index.html` pelo GitHub Pages ou num servidor local. As imagens ficam na pasta `img/`, então o arquivo precisa estar junto com as pastas.
 
@@ -15,6 +15,9 @@ Para jogar, abra o `index.html` pelo GitHub Pages ou num servidor local. As imag
 | `js/interface.js` | Desenha o estado, transforma cliques em ações e cuida das salas (anfitrião/convidado). |
 | `js/rede.js` | Conexão entre os celulares (criar sala, entrar, reconectar, sinal de vida). |
 | `js/vendor/peerjs.min.js` | Biblioteca PeerJS 1.5.5 (licença MIT em `peerjs.LICENSE`). |
+| `js/tabuleiro3d.js` | Tabuleiro 3D (V0.6). Só desenha; é baixado apenas quando a pessoa toca em "Ver em 3D". |
+| `js/vendor/three-0.187.min.js` | three.js 0.187 com GLTFLoader e OrbitControls (licença MIT em `three.LICENSE`). |
+| `modelos/` | Modelos 3D `.glb` do Meshy (opcionais). Veja `modelos/LEIA-ME.md`. |
 | `img/` | Ilustrações (antes ficavam embutidas no HTML em base64) |
 | `testes/simular.js` | Simula centenas de partidas para testar regras e balanceamento |
 
@@ -46,3 +49,13 @@ Isso mostra, para cada modo, a média de rodadas, falências, construções e tr
 - **Reconexão:** cada aparelho manda um sinal de vida a cada 3 s. Quem cair aparece como 📴 desconectado; depois de 25 s sem voltar, um bot joga no lugar dele até ele voltar pelo botão "Voltar para a sala".
 - **Se o anfitrião sair:** a partida fica salva no aparelho dele. Ao tocar em "Reabrir sala", a mesma sala volta e os amigos se reconectam sozinhos.
 - **Limites conhecidos:** o anfitrião precisa manter o jogo aberto. Em algumas redes móveis a conexão direta pode falhar (o jogo avisa); se acontecer com frequência, o próximo passo é um servidor de retransmissão (TURN) ou um servidor próprio (PartyKit/Cloudflare) rodando o mesmo `regras.js`.
+
+## Tabuleiro 3D (V0.6)
+
+- O botão **Ver em 3D** (no topo) troca o tabuleiro por uma versão 3D; **Ver em 2D** volta. A escolha fica salva no aparelho.
+- O 3D (cerca de 200 KB compactado) só é baixado quando a pessoa liga. Quem joga em 2D não baixa nada a mais.
+- Arraste para girar a câmera e use pinça ou roda do mouse para o zoom. Toque numa casa para ver os detalhes.
+- Peças provisórias feitas em código: peões, casas (nível 1), sobrados (2), edifícios (3) e complexos (4). O telhado tem a cor do dono.
+- Quando os arquivos `.glb` do Meshy forem colocados em `modelos/`, eles substituem as peças provisórias sozinhos.
+- Se o aparelho não tiver 3D (WebGL), aparece um aviso e o jogo continua em 2D.
+- O 3D não funciona abrindo o `index.html` direto do computador (`file://`); funciona no GitHub Pages ou num servidor local.
