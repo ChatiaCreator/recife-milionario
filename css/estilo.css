@@ -90,3 +90,45 @@ header b{color:#fff;text-shadow:0 2px 2px #001a2a;font-weight:900}
 .right details:has(#trade)>summary::before{background-image:var(--rm-icon-negociar)}
 .player:not(.faliu)>div::before{background-image:var(--rm-icon-dinheiro);width:18px;height:18px;margin-right:4px}
 @media(max-width:600px){.player:not(.faliu)>div::before{width:14px;height:14px}}
+
+/* Gameplay V2: Etapa 3 — HUD, dívida e feedback financeiro */
+#relogio{display:inline-flex;align-items:center;gap:7px;min-width:0;margin-left:auto;padding:5px 9px;border:1px solid #739ab4;border-radius:10px;background:linear-gradient(160deg,#184864,#0a253a);color:#f3f8ff;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:inset 0 1px #ffffff20}
+#relogio[data-meu="true"]{border-color:#eac365;color:#ffe29a}
+#relogio[data-fase="encerrar"]{border-color:#7699af;color:#d8e8f2}
+#relogio .relogio-texto{font-size:clamp(11px,1.5vw,14px)}
+#relogio .relogio-barra{display:inline-block;width:clamp(28px,6vw,72px);height:7px;border-radius:8px;background:#00192a;overflow:hidden;border:1px solid #64819a}
+#relogio .relogio-progresso{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(var(--resta,1));background:linear-gradient(90deg,#39b377,#9af2b1);border-radius:7px}
+#relogio[data-meu="true"] .relogio-progresso{background:linear-gradient(90deg,#e6a42b,#ffe17a)}
+#relogio[data-urgente="true"]{border-color:#ff9c8f;color:#fff0e8;background:#522c37}
+#relogio[data-urgente="true"] .relogio-progresso{background:#ff8c7c}
+#divida{min-width:0;margin:8px 0;padding:12px;border:2px solid #dda36f;border-radius:14px;background:linear-gradient(150deg,#493044,#152e44);color:#fff5ec;box-shadow:0 4px 12px #00152266}
+#dividaInfo{min-width:0;overflow-wrap:anywhere}
+#dividaInfo .decisao-casa{color:#ffe3a0}
+#divida .divida-motivo{color:#f5e6dc;line-height:1.4}
+#divida .divida-falta{font-weight:900;color:#ffb7a3;font-variant-numeric:tabular-nums}
+#dividaOpcoes.divida-opcoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:6px;margin:9px 0}
+#divida .divida-opcao{min-width:0;min-height:44px;white-space:normal;text-align:left;font-size:.83rem;border-color:#d5a363;background:#563e30;color:#fff1ce}
+#divida .divida-opcao[data-acao="hipotecar"]{background:#254d68;border-color:#8fb9d2;color:#e8f5ff}
+#divida .divida-opcao:focus-visible,#pagarDivida:focus-visible{outline:2px solid #ffe48a;outline-offset:2px}
+#pagarDivida{min-height:44px;background:linear-gradient(#43b963,#16753d);border-color:#95e3a5;color:#fff}
+#dividaStatus{font-size:.85rem;color:#ffddad;line-height:1.4}
+#dividaStatus:empty{display:none}
+.player .player-saldo{font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.player[data-saldo="sobe"] .player-saldo{color:#a4f1b8}
+.player[data-saldo="desce"] .player-saldo{color:#ffb3a6}
+.player .saldo-delta{display:inline-block;margin-left:4px;font-size:.78em;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.player .saldo-delta[data-sentido="sobe"]{color:#a4f1b8}
+.player .saldo-delta[data-sentido="desce"]{color:#ffb3a6}
+.player .player-ultima{grid-column:1/-1;display:block;font-size:clamp(11px,.8vw,12px);line-height:1.25;color:#cfe4f4;overflow-wrap:anywhere}
+.player .player-ultima:empty{display:none}
+.player .player-ultima[data-nova="true"]{border-left:3px solid var(--cor-jogador,#f6cb69);padding:3px 5px;background:#103c56;border-radius:4px;color:#fff}
+.efeitos{position:fixed;inset:0;pointer-events:none;z-index:50}
+.moeda-voando{position:fixed;left:0;top:0;display:flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid #e5bc57;border-radius:20px;background:#092c44;color:#ffe5a1;box-shadow:0 2px 7px #0008;font-weight:900;font-size:14px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.moeda-voando .moeda-icone{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:linear-gradient(145deg,#ffe895,#c88719);color:#442b06;font-size:13px;border:1px solid #ffe19a}
+.moeda-voando[data-tipo="sorte"]{border-color:#8adbb2;color:#c5ffdb}
+.moeda-voando[data-tipo="taxa"],.moeda-voando[data-tipo="reves"]{border-color:#e7a597;color:#ffd0c3}
+.moeda-voando .moeda-valor{font-variant-numeric:tabular-nums}
+.tile.ultima-jogada{box-shadow:inset 0 0 0 3px var(--cor-jogador,#ffe18a),inset 0 -2px #c9b28f}
+.tile.ultima-jogada:not(.current-tile){outline:2px solid var(--cor-jogador,#ffe18a);outline-offset:-2px}
+@media(max-width:600px){#relogio{gap:4px;padding:4px 6px}#relogio .relogio-barra{width:32px}#divida{padding:9px}#dividaOpcoes.divida-opcoes{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}.moeda-voando{font-size:12px;padding:4px 6px}}
+@media(prefers-reduced-motion:reduce){.moeda-voando{display:none!important}#relogio .relogio-progresso{transition:none}}
