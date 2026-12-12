@@ -137,14 +137,22 @@ const aberta = (page, id) => page.evaluate(i => !document.getElementById(i).clas
       else if (s.turn === 0 && s.phase === 'end') window.__jogo.enviar({ type: 'endTurn', player: 0 });
       return s.turn === 0 && s.phase === 'roll' && !document.getElementById('roll').disabled;
     }, null, { timeout: 120000, polling: 200 });
-    await page.waitForTimeout(300);
     // Decisão: cai numa casa livre; a janela abre sem cobrir a casa e com os botões à vista
-    await page.evaluate(() => { const s = window.__jogo.estado(); s.owners = {}; s.players.forEach(p => { p.preso = false; p.skip = 0; }); s.players[0].pos = 0; window.__jogo.redesenhar(); });
     const alturas = () => page.evaluate(() => ['#hudTopo', '#players', '.mesa-tabuleiro', '#barraAcoes', '#guide'].map(q => q + ' ' + Math.round(document.querySelector(q).getBoundingClientRect().height)).join(', '));
     const antes = await alturas();
     const altura = await page.evaluate(() => document.querySelector('.mesa-tabuleiro').getBoundingClientRect().height);
-    await page.evaluate(() => window.__jogo.enviar({ type: 'roll', player: 0, dice: [1, 2] }));
-    await page.waitForFunction(() => { const s = window.__jogo.estado(); return s.turn === 0 && s.phase === 'buy' && !document.getElementById('janelaDecisao').classList.contains('hidden') && !['movendo', 'rolando'].includes(document.getElementById('destino').dataset.estado); }, null, { timeout: 20000 });
+    // Arruma o estado e joga no mesmo instante: o cronômetro do Turbo (20 s) pode jogar sozinho se houver intervalo
+    await page.waitForFunction(() => {
+      const s = window.__jogo.estado();
+      if (s.offer && s.offer.to === 0) window.__jogo.enviar({ type: 'respond', player: 0, accept: false });
+      else if (s.auction && s.auction.next === 0) window.__jogo.enviar({ type: 'fold', player: 0 });
+      else if (s.turn === 0 && s.phase === 'end') window.__jogo.enviar({ type: 'endTurn', player: 0 });
+      if (!(s.turn === 0 && s.phase === 'roll' && !s.offer && !document.getElementById('roll').disabled && !['movendo', 'rolando'].includes(document.getElementById('destino').dataset.estado))) return false;
+      s.owners = {}; s.players.forEach(p => { p.preso = false; p.skip = 0; p.tentativas = 0; }); s.players[0].pos = 0; s.doubles = 0;
+      window.__jogo.redesenhar();
+      return window.__jogo.enviar({ type: 'roll', player: 0, dice: [1, 2] });   // recusado durante uma animação: tenta de novo
+    }, null, { timeout: 120000, polling: 200 });
+    await page.waitForFunction(() => { const s = window.__jogo.estado(); if (s.offer && s.offer.to === 0) window.__jogo.enviar({ type: 'respond', player: 0, accept: false }); return s.turn === 0 && s.phase === 'buy' && !document.getElementById('janelaDecisao').classList.contains('hidden') && !['movendo', 'rolando'].includes(document.getElementById('destino').dataset.estado); }, null, { timeout: 20000 });
     await page.waitForTimeout(400);
     const d = await page.evaluate(() => {
       const j = document.getElementById('janelaDecisao').getBoundingClientRect(), b = document.getElementById('buy').getBoundingClientRect();

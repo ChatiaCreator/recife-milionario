@@ -1,0 +1,142 @@
+[
+  {
+    "arquivo": "models/buildings/premium/casa.glb",
+    "triangulos": 1504,
+    "bytes": 145564,
+    "bounds": [
+      [
+        -0.6700000166893005,
+        0.0,
+        -0.5862500071525574
+      ],
+      [
+        0.6700000166893005,
+        1.156846523284912,
+        0.5862500071525574
+      ]
+    ],
+    "materiais": "cores de vértice / PBR padrão, sem mapas de textura",
+    "primitivas": 1,
+    "status": "candidato_v2_validacao_runtime_pendente"
+  },
+  {
+    "arquivo": "models/buildings/premium/casa-colonial.glb",
+    "triangulos": 2244,
+    "bytes": 216608,
+    "bounds": [
+      [
+        -0.6700000166893005,
+        0.0,
+        -0.5191900134086609
+      ],
+      [
+        0.6700000166893005,
+        1.2968465089797974,
+        0.5191900134086609
+      ]
+    ],
+    "materiais": "cores de vértice / PBR padrão, sem mapas de textura",
+    "primitivas": 1,
+    "status": "candidato_v2_validacao_runtime_pendente"
+  },
+  {
+    "arquivo": "models/buildings/premium/sobrado.glb",
+    "triangulos": 2992,
+    "bytes": 288416,
+    "bounds": [
+      [
+        -0.6050000190734863,
+        0.0,
+        -0.5370000004768372
+      ],
+      [
+        0.6050000190734863,
+        1.7868677377700806,
+        0.5370000004768372
+      ]
+    ],
+    "materiais": "cores de vértice / PBR padrão, sem mapas de textura",
+    "primitivas": 1,
+    "status": "candidato_v2_validacao_runtime_pendente"
+  },
+  {
+    "arquivo": "models/buildings/premium/centro-comercial.glb",
+    "triangulos": 420,
+    "bytes": 41496,
+    "bounds": [
+      [
+        -0.7599999904632568,
+        0.0,
+        -0.5699999928474426
+      ],
+      [
+        0.7599999904632568,
+        0.9800000190734863,
+        0.5699999928474426
+      ]
+    ],
+    "materiais": "cores de vértice / PBR padrão, sem mapas de textura",
+    "primitivas": 1,
+    "status": "candidato_v2_validacao_runtime_pendente"
+  },
+  {
+    "arquivo": "models/buildings/premium/edificio.glb",
+    "triangulos": 1932,
+    "bytes": 186656,
+    "bounds": [
+      [
+        -0.5774999856948853,
+        0.0,
+        -0.5332499742507935
+      ],
+      [
+        0.5774999856948853,
+        1.7599999904632568,
+        0.5332499742507935
+      ]
+    ],
+    "materiais": "cores de vértice / PBR padrão, sem mapas de textura",
+    "primitivas": 1,
+    "status": "candidato_v2_validacao_runtime_pendente"
+  },
+  {
+    "arquivo": "models/buildings/premium/hotel.glb",
+    "triangulos": 2940,
+    "bytes": 283424,
+    "bounds": [
+      [
+        -0.6825000047683716,
+        0.0,
+        -0.574999988079071
+      ],
+      [
+        0.6825000047683716,
+        2.049999952316284,
+        0.574999988079071
+      ]
+    ],
+    "materiais": "cores de vértice / PBR padrão, sem mapas de textura",
+    "primitivas": 1,
+    "status": "candidato_v2_validacao_runtime_pendente"
+  },
+  {
+    "arquivo": "models/buildings/premium/complexo.glb",
+    "triangulos": 1092,
+    "bytes": 106012,
+    "bounds": [
+      [
+        -0.800000011920929,
+        0.0,
+        -0.5332499742507935
+      ],
+      [
+        0.800000011920929,
+        2.1449999809265137,
+        0.5332499742507935
+      ]
+    ],
+    "materiais": "cores de vértice / PBR padrão, sem mapas de textura",
+    "primitivas": 1,
+    "status": "candidato_v2_validacao_runtime_pendente"
+  }
+]
