@@ -464,7 +464,7 @@ export async function criar(container, op) {
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
   function animarDados(agora) {
     if (lancamento) {
-      const t = Math.min(1, (agora - lancamento.t0) / lancamento.dur);
+      const t = Math.min(1, Math.max(0, (agora - lancamento.t0) / lancamento.dur));
       const e = 1 - Math.pow(1 - t, 3), giro = Math.pow(1 - t, 2);
       for (const d of dados) {
         // 3 quiques que diminuem; o último termina exatamente no chão
@@ -522,7 +522,8 @@ export async function criar(container, op) {
     const juntos = info.jogadores.map((p, k) => k).filter(k => !info.jogadores[k].dead && info.jogadores[k].pos === i);
     const n = juntos.length, k = juntos.indexOf(j);
     const dentro = paraDentro(i), lado = new THREE.Vector3(-dentro.z, 0, dentro.x);
-    const base = centroCasa(i).addScaledVector(dentro, i % 10 ? -0.1 : 0);
+    // Sozinho, o peão fica na parte de fora da casa (em cima do preço), para não cobrir o nome
+    const base = centroCasa(i).addScaledVector(dentro, i % 10 ? (n === 1 ? -0.26 : -0.1) : 0);
     if (n > 1) {
       // até 4 lado a lado; de 5 a 8, duas fileiras. Peões menores quando há muitos.
       const colunas = n <= 2 ? 2 : n <= 4 ? 2 : 4, lin = Math.floor(k / colunas), col = k % colunas;
@@ -534,6 +535,7 @@ export async function criar(container, op) {
 
   function desenhar(info) {
     ultimo = info;
+    mirar(info.camera || { modo: 'geral' });
     const ass = JSON.stringify([info.owners, info.mortgages, info.eventoGrupo, info.cores]);
     if (ass !== assinaturaTex) { assinaturaTex = ass; pintarTampo(info); }
 
@@ -552,7 +554,11 @@ export async function criar(container, op) {
       if (alvo.distanceTo(pe.para) < 1e-4) return;
       const dist = alvo.distanceTo(pe.g.position);
       pe.de.copy(pe.g.position); pe.de.y = 0; pe.para.copy(alvo); pe.t0 = agora;
-      if (dist > 1.6) { pe.dur = 1; pe.salto = 0; pe.g.position.copy(alvo); }      // salto grande (prisão, carta, reconexão): vai direto
+      if (dist > 1.6 && info.voando === j) {                                       // levado direto (delegacia, viagem): voo em arco
+        pe.dur = info.vooMs || 700; pe.salto = Math.min(2.4, 1.1 + dist * 0.12);
+        pe.yawAlvo = Math.atan2(alvo.x - pe.de.x, alvo.z - pe.de.z);
+      }
+      else if (dist > 1.6) { pe.dur = 1; pe.salto = 0; pe.g.position.copy(alvo); }  // reconexão ou estado antigo: vai direto
       else {
         pe.dur = Math.max(60, (info.passoMs || 145) * 0.9);
         pe.salto = dist > 0.5 ? 0.3 : 0;                                           // de casa em casa: pulinho
@@ -591,7 +597,8 @@ export async function criar(container, op) {
   function animarPeoes(agora, dt) {
     for (const pe of peoes) {
       if (!pe || !pe.g.visible) continue;
-      const t = Math.min(1, (agora - pe.t0) / pe.dur);
+      // o quadro pode começar um pouco antes do instante em que o alvo mudou: t nunca fica negativo
+      const t = Math.min(1, Math.max(0, (agora - pe.t0) / pe.dur));
       if (t < 1 || pe.g.position.distanceTo(pe.para) > 1e-4) {
         pe.g.position.lerpVectors(pe.de, pe.para, t);
         pe.g.position.y = movimentoReduzido ? 0 : Math.sin(t * Math.PI) * pe.salto;
@@ -622,7 +629,7 @@ export async function criar(container, op) {
     // Selo: no chão, colado à borda de dentro da casa (como uma etiqueta da casa). Tamanho fixo na tela,
     // então o tamanho no mundo depende da distância até a câmera.
     const sp = peca.children.find(o => o.userData.selo);
-    const diam = sp ? escalaSelo * borda.distanceTo(camera.position) : 0;
+    const diam = sp ? escalaSelo * borda.distanceTo(camInicial) : 0;
     // Quanto o topo do prédio "avança" para trás, sobre a casa, visto da câmera inicial
     const topo = borda.clone(); topo.y = altura;
     const desvio = topo.clone().sub(camInicial).multiplyScalar(altura / Math.max(1, camInicial.y - altura));
@@ -633,15 +640,23 @@ export async function criar(container, op) {
     if (sp) {
       // ponto de apoio do selo do lado da casa; o selo cresce na tela para o lado de dentro do tabuleiro
       const apoio = borda.clone().addScaledVector(dentro, VAO_SELO).addScaledVector(lado, AFASTA_SELO); apoio.y = 0.04;
-      const a = apoio.clone().project(camera), b = apoio.clone().add(dentro).project(camera);
-      const d = new THREE.Vector2(b.x - a.x, (b.y - a.y) * camera.aspect).normalize();   // sentido "para dentro" na tela
-      const m = Math.max(Math.abs(d.x), Math.abs(d.y));
-      sp.center.set(0.5 - 0.5 * d.x / m, 0.5 - 0.5 * d.y / m);
+      sp.userData.apoio = apoio; sp.userData.dentro = dentro;
+      orientarSelo(sp);
       peca.updateMatrixWorld(true);
       sp.position.copy(peca.worldToLocal(apoio));
     }
   }
+  // O selo cresce na tela para o lado de dentro do tabuleiro; com a câmera dinâmica esse lado muda, então é refeito
+  const ta = new THREE.Vector3(), tb = new THREE.Vector3(), td = new THREE.Vector2();
+  function orientarSelo(sp) {
+    const { apoio, dentro } = sp.userData;
+    ta.copy(apoio).project(camera); tb.copy(apoio).add(dentro).project(camera);
+    td.set(tb.x - ta.x, (tb.y - ta.y) / camera.aspect).normalize();   // sentido "para dentro" na tela, em pixels
+    const m = Math.max(Math.abs(td.x), Math.abs(td.y)) || 1;
+    sp.center.set(0.5 - 0.5 * td.x / m, 0.5 - 0.5 * td.y / m);
+  }
   const reposicionarPredios = () => { for (const i in predios) if (predios[i].peca) posicionarPredio(+i, predios[i].peca); };
+  const orientarSelos = () => { for (const i in predios) { const p = predios[i].peca, sp = p && p.children.find(o => o.userData.selo); if (sp) orientarSelo(sp); } };
 
   // ---------- Toque numa casa ----------
   const raio = new THREE.Raycaster(), ponteiro = new THREE.Vector2();
@@ -665,27 +680,123 @@ export async function criar(container, op) {
   const ajustar = () => {
     const w = container.clientWidth || 300, h = container.clientHeight || w;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    if (!mexeu) enquadrar();
+    enquadrar();
     ajustarSelos();
   };
-  // Afasta ou aproxima a câmera até os 4 cantos do tabuleiro caberem na tela.
-  // Refaz ao girar o celular (retrato/paisagem), até a pessoa mexer na câmera com o dedo.
-  let mexeu = false;
-  controles.addEventListener('start', () => { mexeu = true; });
+
+  // ---------- Câmera dinâmica (Gameplay V2 · Etapa 1) ----------
+  // A câmera conta a jogada: visão geral → dados rolando → segue o peão → casa de chegada → visão geral.
+  // Ao seguir o peão, ela olha de fora para dentro do lado em que ele está, para os nomes daquele lado
+  // ficarem de pé na tela; nas esquinas gira suave. Tudo é descrito por {mira, giro, inclinação, distância}
+  // e amortecido a cada quadro (sem cortes nem tremidas).
+  // Se a pessoa girar ou der zoom com o dedo, a câmera automática pausa até a próxima rolagem de dados.
+  // Com "movimento reduzido" no aparelho, a câmera fica parada na visão geral.
+  const MIRA_GERAL = controles.target.clone();
+  const DIR_GERAL = camera.position.clone().sub(MIRA_GERAL).normalize();
+  const INCL_GERAL = Math.acos(DIR_GERAL.y);       // ângulo a partir da vertical
+  const INCL_PERTO = 0.52;                         // ~30° da vertical: efeito maquete sem o peão cobrir o nome da casa
+  const MIRA_DENTRO = 1.5;                         // a mira entra no tabuleiro: a casa fica embaixo e a tela não sobra vazia
+  const RAPIDEZ_CAMERA = 3.2;                      // aproximação e inclinação: quanto maior, mais rápido chega (1/s)
+  const RAPIDEZ_MIRA = 10;                         // a mira acompanha o peão mais depressa, para ele não sair da tela
+  const GIRO_MAX = 2.1;                            // giro em volta do tabuleiro: no máximo ~120° por segundo
+  let distGeral = 14, foco = { modo: 'geral' }, manual = false, pronta = false;
+  const cam = { mira: MIRA_GERAL.clone(), giro: Math.atan2(DIR_GERAL.x, DIR_GERAL.z), incl: INCL_GERAL, dist: distGeral };
+  const desejo = { mira: new THREE.Vector3(), giro: 0, incl: 0, dist: 0 };
+  const centroDados = () => dados[0].ate.clone().add(dados[1].ate).multiplyScalar(0.5).setY(0);
+  // Lado do tabuleiro de uma casa (esquina conta como o começo do lado seguinte)
+  const giroDoLado = i => [0, -Math.PI / 2, Math.PI, Math.PI / 2][Math.floor(i / 10) % 4];
+
+  function posicaoDaCamera(c, alvo) {
+    return alvo.set(Math.sin(c.giro) * Math.sin(c.incl), Math.cos(c.incl), Math.cos(c.giro) * Math.sin(c.incl)).multiplyScalar(c.dist).add(c.mira);
+  }
+  // Distância da visão geral: afasta ou aproxima até os 4 cantos do tabuleiro caberem na tela.
+  // Refeita ao girar o celular (retrato/paisagem).
+  const camTeste = camera.clone();
   function enquadrar() {
-    const dir = camera.position.clone().sub(controles.target).normalize();
+    camTeste.aspect = camera.aspect; camTeste.updateProjectionMatrix();
     const cantos = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3(x * LADO / 2, 0, z * LADO / 2));
     let lo = 5, hi = 40;
     for (let k = 0; k < 24; k++) {
       const d = (lo + hi) / 2;
-      camera.position.copy(controles.target).addScaledVector(dir, d); camera.lookAt(controles.target); camera.updateMatrixWorld();
-      const cabe = cantos.every(c => { const p = c.clone().project(camera); return Math.abs(p.x) <= 0.96 && Math.abs(p.y) <= 0.94; });
+      camTeste.position.copy(MIRA_GERAL).addScaledVector(DIR_GERAL, d); camTeste.lookAt(MIRA_GERAL); camTeste.updateMatrixWorld();
+      const cabe = cantos.every(c => { const p = c.clone().project(camTeste); return Math.abs(p.x) <= 0.96 && Math.abs(p.y) <= 0.94; });
       if (cabe) hi = d; else lo = d;
     }
-    camera.position.copy(controles.target).addScaledVector(dir, hi);
-    controles.update();
-    camInicial.copy(camera.position); ajustarSelos(); reposicionarPredios();
+    distGeral = hi;
+    camInicial.copy(MIRA_GERAL).addScaledVector(DIR_GERAL, hi);   // as construções se afastam dos nomes vistos daqui
+    if (!pronta) { pronta = true; cam.dist = hi; aplicarCamera(); }
+    ajustarSelos(); reposicionarPredios();
   }
+  function aplicarCamera() {
+    posicaoDaCamera(cam, camera.position); camera.lookAt(cam.mira); camera.updateMatrixWorld();
+    controles.target.copy(cam.mira);   // se a pessoa pegar a câmera, ela gira em volta do que estava vendo
+  }
+  function calcularDesejo() {
+    const f = movimentoReduzido ? { modo: 'geral' } : foco;
+    const perto = Math.min(9, Math.max(6.5, distGeral * 0.52));
+    if (f.modo === 'dados') {
+      // dados rolando e, no mesmo quadro, o peão de quem jogou (a caminhada começa já com ele na tela)
+      const pe = peoes[f.jogador], cd = centroDados();
+      const p = pe && pe.g.visible ? pe.g.position.clone().setY(0) : cd;
+      desejo.mira.copy(cd).lerp(p, 0.5); desejo.giro = Math.atan2(DIR_GERAL.x, DIR_GERAL.z); desejo.incl = INCL_GERAL;
+      desejo.dist = Math.min(distGeral, Math.max(7, distGeral * 0.62, 4 + 1.45 * cd.distanceTo(p)));
+    } else if ((f.modo === 'peao' && peoes[f.jogador] && peoes[f.jogador].g.visible) || f.modo === 'casa') {
+      const casa = f.modo === 'casa' ? f.casa : casaMaisPerto(peoes[f.jogador].g.position);
+      // andando: mira já na próxima casa (pe.para), para a câmera não ficar para trás
+      const base = f.modo === 'casa' ? centroCasa(casa) : peoes[f.jogador].para.clone().setY(0);
+      // mira um pouco para dentro do tabuleiro: aparecem a casa inteira, a faixa de cor e a construção
+      desejo.mira.copy(base).addScaledVector(paraDentro(casa), MIRA_DENTRO);
+      desejo.giro = giroDoLado(casa); desejo.incl = INCL_PERTO; desejo.dist = perto;
+    } else {
+      desejo.mira.copy(MIRA_GERAL); desejo.giro = Math.atan2(DIR_GERAL.x, DIR_GERAL.z); desejo.incl = INCL_GERAL; desejo.dist = distGeral;
+    }
+  }
+  function casaMaisPerto(p) {
+    let melhor = 0, dist = 1e9;
+    for (let i = 0; i < 40; i++) { const c = centroCasa(i), d = (c.x - p.x) ** 2 + (c.z - p.z) ** 2; if (d < dist) { dist = d; melhor = i; } }
+    return melhor;
+  }
+  let selosEm = '';
+  function moverCamera(dt) {
+    calcularDesejo();
+    const k = movimentoReduzido ? 1 : 1 - Math.exp(-dt * RAPIDEZ_CAMERA);
+    cam.mira.lerp(desejo.mira, movimentoReduzido ? 1 : 1 - Math.exp(-dt * RAPIDEZ_MIRA));
+    const falta = anguloPerto(cam.giro, desejo.giro, 1) - cam.giro;   // caminho mais curto até o giro desejado
+    cam.giro += movimentoReduzido ? falta : Math.max(-GIRO_MAX * dt, Math.min(GIRO_MAX * dt, falta * k));
+    cam.incl += (desejo.incl - cam.incl) * k;
+    cam.dist += (desejo.dist - cam.dist) * k;
+    aplicarCamera();
+    // Trava: se o peão que anda chegar perto da borda da tela (aparelho lento, câmera ainda girando),
+    // a mira vai na direção dele no mesmo quadro
+    const pe = foco.modo === 'peao' && !movimentoReduzido && peoes[foco.jogador];
+    if (pe && pe.g.visible) {
+      ta.copy(pe.g.position).setY(0.35).project(camera);
+      const m = Math.max(Math.abs(ta.x), Math.abs(ta.y));
+      if (m > 0.8) { cam.mira.lerp(tb.copy(pe.g.position).setY(0), Math.min(1, (m - 0.8) / m + 0.15)); aplicarCamera(); }
+    }
+  }
+  // A câmera vira "manual" só quando a pessoa arrasta (mais de 8 px) ou usa a rodinha: um toque simples
+  // numa casa continua só selecionando a casa.
+  const pegou = () => {
+    if (manual) return;
+    manual = true;
+    controles.target.copy(cam.mira); controles.update();
+  };
+  const aoMover = e => { if (e.buttons && inicioToque && Math.hypot(e.clientX - inicioToque[0], e.clientY - inicioToque[1]) > 8) pegou(); };
+  renderer.domElement.addEventListener('pointermove', aoMover);
+  renderer.domElement.addEventListener('wheel', pegou, { passive: true });
+  function soltarManual() {
+    // volta ao automático a partir de onde a pessoa deixou a câmera (sem pulo)
+    manual = false;
+    const off = camera.position.clone().sub(controles.target);
+    cam.mira.copy(controles.target); cam.dist = off.length();
+    cam.incl = Math.acos(Math.min(1, Math.max(-1, off.y / cam.dist))); cam.giro = Math.atan2(off.x, off.z);
+  }
+  function mirar(f) {
+    if (f.modo === 'dados' && foco.modo !== 'dados' && manual) soltarManual();   // nova rolagem: a câmera automática volta
+    foco = f;
+  }
+
   const observador = new ResizeObserver(ajustar); observador.observe(container); ajustar();
 
   let quadro = 0, antes = performance.now();
@@ -694,7 +805,9 @@ export async function criar(container, op) {
     quadro = requestAnimationFrame(laco);
     const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
     if (document.hidden) return;
-    controles.update();
+    if (manual) controles.update(); else moverCamera(dt);
+    const chave = camera.position.toArray().map(v => v.toFixed(2)).join() + controles.target.toArray().map(v => v.toFixed(2)).join();
+    if (chave !== selosEm) { selosEm = chave; orientarSelos(); }
     animarPeoes(agora, dt);
     animarDados(agora);
     renderer.render(cena, camera);
@@ -713,7 +826,12 @@ export async function criar(container, op) {
       for (let i = 0; i < 40; i++) { const d = centroCasa(i).distanceTo(new THREE.Vector3(pe.para.x, 0, pe.para.z)); if (d < dist) { dist = d; melhor = i; } }
       return melhor;
     }),
-    depurar: { camera, controles },
+    depurar: { camera, controles, peao: j => peoes[j] && peoes[j].g.position.toArray().map(n => +n.toFixed(2)), desejo: () => ({ mira: desejo.mira.toArray().map(n => +n.toFixed(2)), giro: +desejo.giro.toFixed(2), incl: +cam.incl.toFixed(2) }) },
+    // Para os testes: o que a câmera está fazendo e onde estão peões, dados e casas na tela
+    camera: () => ({ modo: movimentoReduzido ? 'geral' : foco.modo, manual, giro: cam.giro, inclinacao: cam.incl, distancia: cam.dist, distanciaGeral: distGeral }),
+    peaoNaTela: j => { const pe = peoes[j]; if (!pe || !pe.g.visible) return null; const v = pe.g.position.clone().setY(0.35).project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
+    casaNaTela: i => { const v = centroCasa(i).project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
+    dadosNaTela: () => dados.map(d => { const v = d.malha.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }),
     // Para os testes: os 4 cantos do tabuleiro aparecem na tela?
     cantosNaTela: () => [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([x, z]) => { const p = new THREE.Vector3(x * LADO / 2, 0, z * LADO / 2).project(camera); return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1; }),
     // Para os testes: construção desenhada em cada casa (nome da peça, nível, posição e altura)
@@ -725,6 +843,8 @@ export async function criar(container, op) {
       vivo = false; cancelAnimationFrame(quadro); observador.disconnect(); controles.dispose();
       renderer.domElement.removeEventListener('pointerdown', aoBaixar);
       renderer.domElement.removeEventListener('pointerup', aoSoltar);
+      renderer.domElement.removeEventListener('pointermove', aoMover);
+      renderer.domElement.removeEventListener('wheel', pegou);
       renderer.dispose(); renderer.domElement.remove();
     },
   };

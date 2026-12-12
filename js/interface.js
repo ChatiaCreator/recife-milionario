@@ -35,7 +35,17 @@
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
   let vista3d = null, abrindo3d = false, dadosRolando = false, destino = null, chegada = null;
+  let passoAtual = null, levando = false, passoMs = 145, quemRola = 0;   // passo do roteiro sendo animado
+  const VOO_MS = 700, SEGURA_CHEGADA = 1600;                // voo até a delegacia; tempo da câmera na casa de chegada
   const reduzido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Para onde a câmera 3D olha: dados rolando → peão andando → casa de chegada → visão geral
+  function focoCamera() {
+    // levado direto (voo até a delegacia): a câmera abre para a visão geral, que mostra o voo inteiro
+    if (animando) return !passoAtual ? { modo: 'dados', jogador: quemRola } : passoAtual.tipo === 'andar' ? { modo: 'peao', jogador: passoAtual.jogador } : { modo: 'geral' };
+    if (chegada && S.phase !== 'over' && chegada.quem === S.turn && !S.offer &&
+      (S.phase === 'buy' || (S.auction && S.auction.tile === chegada.casa) || Date.now() < chegada.ate)) return { modo: 'casa', casa: chegada.casa };
+    return { modo: 'geral' };
+  }
   function info3d() {
     const posDe = j => posVisual && posVisual[j] !== undefined ? posVisual[j] : S.players[j].pos;
     return {
@@ -43,7 +53,9 @@
       vez: S.turn, atual: posDe(S.turn), trilha, selecionado,
       owners: S.owners, levels: S.levels, mortgages: S.mortgages,
       eventoGrupo: S.event ? S.event.group : null, cores: CORES_JOG,
-      dados: dadosTemp || S.dice, rolando: dadosRolando, destino, passoMs: rapido() ? 45 : 145,
+      dados: dadosTemp || S.dice, rolando: dadosRolando, destino, passoMs: rapido() ? 45 : passoMs,
+      voando: levando && passoAtual ? passoAtual.jogador : null, vooMs: rapido() ? 200 : VOO_MS,
+      camera: focoCamera(),
     };
   }
   function desenhar3d() { if (vista3d && S) vista3d.desenhar(info3d()); }
@@ -168,15 +180,26 @@
     }, atraso);
   }
 
+  // Roteiro de movimentos da jogada (Gameplay V2 · Etapa 1). Estados de versões antigas só têm lastMove.
+  function roteiro(novo) {
+    if (Array.isArray(novo.passos)) return novo.passos;
+    const m = novo.lastMove;
+    return m ? [{ tipo: 'andar', jogador: m.player, de: m.from, casas: m.steps }] : [];
+  }
+  const fimDoPasso = p => p.tipo === 'andar' ? (p.de + p.casas) % 40 : p.para;
+  // Em caminhadas longas o passo acelera: nenhuma jogada passa de ~1,6 s andando
+  const duracaoPasso = casas => rapido() ? 45 : Math.max(80, Math.min(145, Math.round(1600 / Math.max(1, casas))));
+
   async function animarRolagem(novo) {
     animando = true; clearTimeout(timer);
-    // Tudo vem da jogada recebida (novo): quem andou, de onde e quantas casas.
-    // Sem movimento (3ª dupla, tentativa na delegacia) o peão não refaz trilha nenhuma.
-    const mov = novo.lastMove, quem = mov ? mov.player : novo.turn, fast = rapido();
+    // Tudo vem da jogada recebida (novo): quem se moveu, de onde, quantas casas e para onde foi levado.
+    // Sem movimento (tentativa na delegacia) o peão não refaz trilha nenhuma.
+    const passos = roteiro(novo), quem = passos.length ? passos[0].jogador : novo.turn, fast = rapido();
+    quemRola = quem;
     const presoAntes = !!(S.players[quem] && S.players[quem].preso);
-    trilha = []; chegada = null;
-    if (mov && S.players[quem].pos !== mov.from) posVisual = { [quem]: mov.from };   // aparelho atrasado: parte do ponto certo
-    destino = mov ? (mov.from + mov.steps) % 40 : null;
+    trilha = []; chegada = null; passoAtual = null; levando = false;
+    if (passos.length && S.players[quem].pos !== passos[0].de) posVisual = { [quem]: passos[0].de };   // aparelho atrasado: parte do ponto certo
+    destino = passos.length ? fimDoPasso(passos[0]) : null;
     atualizar();
     try {
       if (vista3d) {
@@ -188,20 +211,34 @@
       dadosTemp = novo.dice; pintarDados(false, novo.dice[0] + novo.dice[1]);
       $('guide').firstChild.textContent = novo.players[quem].name + ' tirou ' + novo.dice[0] + ' + ' + novo.dice[1] + ' = ' + (novo.dice[0] + novo.dice[1]) + '!';
       await dormir(fast ? 100 : 350);
-      if (mov) {
-        for (let j = 1; j <= mov.steps; j++) {
-          const pos = (mov.from + j) % 40;
-          posVisual = { [quem]: pos }; trilha.push(pos);
-          pintarPeoes(); await dormir(fast ? 45 : 145);
+      for (const passo of passos) {
+        passoAtual = passo; destino = fimDoPasso(passo);
+        if (passo.tipo === 'andar') {
+          const ms = duracaoPasso(passo.casas);
+          passoMs = ms; atualizarFaixa();
+          const t0 = performance.now();
+          for (let j = 1; j <= passo.casas; j++) {
+            const pos = (passo.de + j) % 40;
+            posVisual = { [passo.jogador]: pos }; trilha.push(pos);
+            pintarPeoes();
+            await dormir(Math.max(0, t0 + j * ms - performance.now()));   // aparelho lento: desconta o tempo de desenhar
+          }
+        } else {
+          // Levado direto (delegacia; depois: viagens e cartas): no 3D o peão faz um voo em arco
+          levando = true; atualizarFaixa();
+          posVisual = { [passo.jogador]: passo.para }; trilha = [];
+          pintarPeoes(); await dormir(fast ? 250 : reduzido() ? 300 : VOO_MS + 150);
+          levando = false;
         }
       }
     } finally {
-      animando = false; posVisual = null; trilha = []; dadosTemp = null; destino = null;
+      animando = false; posVisual = null; trilha = []; dadosTemp = null; destino = null; passoAtual = null; levando = false; passoMs = 145;
       // Onde o jogador realmente parou (pode ser diferente do destino: "Vá preso", cartas, 3ª dupla)
       const p = novo.players[quem];
-      chegada = { quem, casa: p.pos, estado: p.preso && !presoAntes ? 'preso' : p.preso ? 'parado' : 'chegou' };
+      chegada = { quem, casa: p.pos, estado: p.preso && !presoAntes ? 'preso' : p.preso ? 'parado' : 'chegou', ate: Date.now() + SEGURA_CHEGADA };
       S = novo; selecionado = S.players[S.turn].pos;
       depois();
+      setTimeout(desenhar3d, SEGURA_CHEGADA + 30);   // a câmera solta a casa de chegada e volta à visão geral
       if (pendente) { const p = pendente; pendente = null; receberEstado(p); }
     }
   }

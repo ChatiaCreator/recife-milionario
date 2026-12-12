@@ -159,8 +159,17 @@
     return false;
   }
 
+  // Roteiro de movimentos da jogada (s.passos), na ordem em que aconteceram. A tela só segue o roteiro:
+  //   {tipo: 'andar', jogador, de, casas}         anda casa por casa (pode passar pela Partida)
+  //   {tipo: 'levar', jogador, de, para, motivo}  vai direto para outra casa (delegacia; depois: viagens e cartas)
+  function levar(s, p, para, motivo) {
+    if (p.pos !== para) s.passos.push({ tipo: 'levar', jogador: p.id, de: p.pos, para, motivo });
+    p.pos = para;
+  }
+
   function prender(s, p) {
-    p.pos = DELEGACIA; p.preso = true; p.tentativas = 0;
+    levar(s, p, DELEGACIA, 'delegacia');
+    p.preso = true; p.tentativas = 0;
     s.extra = false; s.doubles = 0;
   }
 
@@ -168,7 +177,8 @@
 
   function andar(s, p, passos) {
     const de = p.pos;
-    s.lastMove = { player: s.turn, from: de, steps: passos };
+    s.lastMove = { player: s.turn, from: de, steps: passos };   // compatibilidade: o primeiro deslocamento a pé
+    s.passos.push({ tipo: 'andar', jogador: p.id, de, casas: passos });
     let extra = '';
     if (de + passos >= 40) { p.cash += BONUS_PARTIDA; extra = 'Passou pela Partida: +' + fmt(BONUS_PARTIDA) + '. '; }
     p.pos = (de + passos) % 40;
@@ -424,6 +434,7 @@
     if (estado.players[acao.player].dead && acao.type !== 'endTurn') return { ok: false, estado, erro: 'Jogador falido.' };
     const s = clonar(estado);
     s.lastMove = null; // só andar() registra deslocamento nesta ação (evita repetir a trilha antiga na 3ª dupla)
+    s.passos = [];     // roteiro de movimentos desta ação
     const erro = ACOES[acao.type](s, acao);
     if (erro) return { ok: false, estado, erro };
     s.n = (estado.n || 0) + 1;          // número da jogada: os celulares usam para saber o que é novo
@@ -439,7 +450,7 @@
         preso: false, tentativas: 0, hand: [], used: false, propostas: 0, rescue: false, shield: false, discount: false, boost: false
       })),
       owners: {}, levels: {}, mortgages: {}, turn: 0, round: 1, phase: 'roll', dice: [1, 1], last: 0, doubles: 0, extra: false,
-      auction: null, offer: null, event: null, log: [], message: '', winner: null, lastMove: null, refused: {},
+      auction: null, offer: null, event: null, log: [], message: '', winner: null, lastMove: null, passos: [], refused: {},
       seed: Number.isInteger(seed) ? seed : Math.floor(Math.random() * 2 ** 31)
     };
     if (mode !== 'classic') s.players.forEach(p => comprarCarta(s, p));
