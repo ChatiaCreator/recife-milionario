@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "units": "1 = uma casa; X direita, Z para baixo no desenho visto de cima; y=0 topo da pista",
+  "bounds": {
+    "xmin": -4.48,
+    "xmax": 4.48,
+    "zmin": -4.48,
+    "zmax": 4.48
+  },
+  "floor": {
+    "file": "img/map-premium-v2/miolo.svg",
+    "size": 8.96,
+    "center": [
+      0,
+      0
+    ],
+    "y": 0.006,
+    "textureSize": 1024,
+    "orientation": "norte = z negativo; validar flipY no Three.js"
+  },
+  "logo": {
+    "center": [
+      -0.25,
+      1.4
+    ],
+    "width": 1.57,
+    "depth": 0.58,
+    "apply": "logo.webp com alpha preservado em plano separado, acima do piso, sem alterar pista"
+  },
+  "dice": {
+    "existingRest": [
+      [
+        1.4,
+        1.6
+      ],
+      [
+        2.65,
+        1.35
+      ]
+    ],
+    "reserve": {
+      "xmin": 0.85,
+      "xmax": 4.05,
+      "zmin": 0.9,
+      "zmax": 4.05
+    },
+    "rule": "sem objetos altos ou raycast interativo; verificar toda trajetória existente"
+  },
+  "pieces": [
+    {
+      "id": "igreja",
+      "x": -3.05,
+      "z": -2.95,
+      "maxHeight": 1.15,
+      "maxWidth": 1.45,
+      "maxDepth": 1.25,
+      "rotation": 0
+    },
+    {
+      "id": "casario",
+      "x": -0.75,
+      "z": -2.95,
+      "maxHeight": 1,
+      "maxWidth": 2.2,
+      "maxDepth": 1.25,
+      "rotation": 0
+    },
+    {
+      "id": "casario",
+      "x": 2.6,
+      "z": -2.95,
+      "maxHeight": 1,
+      "maxWidth": 2.25,
+      "maxDepth": 1.25,
+      "rotation": 0
+    },
+    {
+      "id": "ponte-mauricio",
+      "x": -1.8,
+      "z": -0.55,
+      "maxHeight": 0.55,
+      "maxWidth": 0.85,
+      "maxDepth": 2.4,
+      "rotation": "ajustar eixo longitudinal a Z; confirmar bounds depois da rotação"
+    },
+    {
+      "id": "barco",
+      "x": 2.4,
+      "z": -0.5,
+      "maxHeight": 0.45,
+      "maxWidth": 1.05,
+      "maxDepth": 0.55,
+      "rotation": "eixo longitudinal X"
+    },
+    {
+      "id": "marco-zero",
+      "x": -2.65,
+      "z": 2.6,
+      "maxHeight": 0.6,
+      "maxWidth": 1.75,
+      "maxDepth": 1.75,
+      "rotation": 0
+    },
+    {
+      "id": "galo",
+      "x": -0.45,
+      "z": 3.25,
+      "maxHeight": 1,
+      "maxWidth": 0.85,
+      "maxDepth": 0.85,
+      "rotation": 0
+    },
+    {
+      "id": "coqueiro",
+      "x": -4.08,
+      "z": -4.02,
+      "maxHeight": 1.05,
+      "maxWidth": 0.65,
+      "maxDepth": 0.65,
+      "rotation": 0
+    },
+    {
+      "id": "coqueiro",
+      "x": 4.05,
+      "z": -4.02,
+      "maxHeight": 1.05,
+      "maxWidth": 0.65,
+      "maxDepth": 0.65,
+      "rotation": 1.3
+    },
+    {
+      "id": "coqueiro",
+      "x": -3.95,
+      "z": 1.15,
+      "maxHeight": 0.95,
+      "maxWidth": 0.65,
+      "maxDepth": 0.65,
+      "rotation": 2.1
+    },
+    {
+      "id": "arvore-tropical",
+      "x": 0.8,
+      "z": -3.8,
+      "maxHeight": 0.95,
+      "maxWidth": 0.72,
+      "maxDepth": 0.72,
+      "rotation": 0
+    },
+    {
+      "id": "poste",
+      "x": -3.65,
+      "z": 0.7,
+      "maxHeight": 0.65,
+      "maxWidth": 0.22,
+      "maxDepth": 0.22,
+      "rotation": 0
+    },
+    {
+      "id": "poste",
+      "x": -0.8,
+      "z": 0.95,
+      "maxHeight": 0.65,
+      "maxWidth": 0.22,
+      "maxDepth": 0.22,
+      "rotation": 0
+    },
+    {
+      "id": "banco",
+      "x": -2.65,
+      "z": 3.95,
+      "maxHeight": 0.3,
+      "maxWidth": 0.65,
+      "maxDepth": 0.3,
+      "rotation": 0
+    },
+    {
+      "id": "vaso",
+      "x": -0.8,
+      "z": 3.95,
+      "maxHeight": 0.3,
+      "maxWidth": 0.3,
+      "maxDepth": 0.3,
+      "rotation": 0
+    }
+  ],
+  "status": "proposta de composição; posições precisam ser verificadas em runtime contra construções da pista e trajetória dos dados"
+}
