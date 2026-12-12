@@ -23,6 +23,7 @@ Regras do combinado:
 - `js/rede.js`: PeerJS (anfitrião/convidado, reconexão, ping). Não conhece as regras.
 - `js/tabuleiro3d.js`: tabuleiro 3D (módulo ES, three.js em `js/vendor/`). Só lê o estado que a interface manda em `desenhar(info)`. Modelos do Meshy em `models/<tipo>/*.glb` (lista em `MODELOS`); arquivo ausente = peça provisória.
 - `testes/navegador/lote01-3d.js`: teste do 3D no navegador (Playwright + servidor local). Rode após mexer em `tabuleiro3d.js`.
+- `testes/navegador/construcoes-3d.js`: construções 3D (390 px e computador, 8 jogadores): nome e peão visíveis, peça e selo de cada nível. Rode após mexer em construções ou câmera.
 - Meshy AI: a chave NUNCA vai para o repositório. Registre cada modelo gerado (triângulos, tamanho, créditos, id da tarefa) em `models/LEIA-ME.md`.
 - `testes/simular.js`: `node testes/simular.js 200 4` simula partidas. Rode após mudar regras ou bots; a estratégia "só leilão" não pode vencer mais que o justo.
 

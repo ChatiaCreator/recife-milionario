@@ -57,16 +57,31 @@
     <section class="panel players" id="players"></section>
     <section>
       <div id="guide" class="panel" role="status"></div>
+      <!-- Faixa da jogada: de quem é a vez e para onde o peão vai / onde parou (2D e 3D) -->
+      <div id="faixaJogada" class="faixa-jogada" aria-live="polite">
+        <span id="vezCor" class="vez-cor"></span>
+        <b id="vezNome" class="vez-nome"></b>
+        <span id="destino" class="destino" data-estado=""></span>
+      </div>
       <div class="board-wrap"><div class="board" id="board"></div><div class="board3d hidden" id="board3d"></div></div>
+      <!-- Painel de decisão: logo abaixo do tabuleiro, nunca por cima das casas -->
+      <div id="decisao" class="decisao hidden" aria-live="polite">
+        <div id="purchase" class="hidden">
+          <div id="purchaseInfo" class="decisao-info"></div>
+          <div class="decisao-botoes">
+            <button id="buy" class="verde">Comprar</button>
+            <button id="leiloar" class="leiloar">Leiloar</button>
+          </div>
+          <p id="decisaoStatus" class="decisao-status"></p>
+        </div>
+        <div id="auction" class="panel hidden"></div>
+      </div>
       <div class="legend">Faixa superior = grupo imobiliário • Contorno colorido = proprietário • Toque numa casa para consultar</div>
       <div class="panel" id="message"></div>
       <div id="offer" class="caixa oferta hidden"></div>
-      <div id="auction" class="panel hidden"></div>
-      <div id="purchase" class="hidden"></div>
       <div class="actions">
         <button class="gold" id="roll">Jogar dados</button>
         <button id="payJail">Pagar fiança</button>
-        <button id="buy">Comprar</button>
         <button id="end">Encerrar turno</button>
       </div>
     </section>

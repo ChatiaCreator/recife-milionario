@@ -423,7 +423,7 @@
     if (!autorizado(estado, acao)) return { ok: false, estado, erro: 'Não é sua vez.' };
     if (estado.players[acao.player].dead && acao.type !== 'endTurn') return { ok: false, estado, erro: 'Jogador falido.' };
     const s = clonar(estado);
-    if (acao.type !== 'roll') s.lastMove = null;
+    s.lastMove = null; // só andar() registra deslocamento nesta ação (evita repetir a trilha antiga na 3ª dupla)
     const erro = ACOES[acao.type](s, acao);
     if (erro) return { ok: false, estado, erro };
     s.n = (estado.n || 0) + 1;          // número da jogada: os celulares usam para saber o que é novo

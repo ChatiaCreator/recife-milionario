@@ -25,7 +25,7 @@ async function abrir(browser, opts, n, nome) {
 
 // Espera a vez do humano (ou o fim) e confere dados e peões contra o estado oficial
 async function conferir(page, rotulo) {
-  await page.waitForFunction(() => { const s = window.__jogo.estado(); return s.phase === 'over' || [...document.querySelectorAll('#auction button, #offer button')].some(x => x.offsetParent && /Desistir|Recusar/.test(x.textContent)) || (s.turn === 0 && !document.getElementById('roll').disabled) || !document.getElementById('buy').classList.contains('hidden') || (s.turn === 0 && !document.getElementById('end').disabled); }, null, { timeout: 90000 });
+  await page.waitForFunction(() => { const s = window.__jogo.estado(); return s.phase === 'over' || [...document.querySelectorAll('#auction button, #offer button')].some(x => x.offsetParent && /Desistir|Recusar/.test(x.textContent)) || (s.turn === 0 && !document.getElementById('roll').disabled) || (s.turn === 0 && !document.getElementById('buy').disabled && document.getElementById('buy').offsetParent) || (s.turn === 0 && !document.getElementById('end').disabled); }, null, { timeout: 90000 });
   await page.waitForTimeout(400);
   const r = await page.evaluate(() => {
     const s = window.__jogo.estado(), v = window.__jogo.vista3d();

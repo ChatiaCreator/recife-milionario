@@ -34,7 +34,7 @@
   // ---------- Visão 3D (V0.6) ----------
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
-  let vista3d = null, abrindo3d = false, dadosRolando = false, destino = null;
+  let vista3d = null, abrindo3d = false, dadosRolando = false, destino = null, chegada = null;
   const reduzido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function info3d() {
     const posDe = j => posVisual && posVisual[j] !== undefined ? posVisual[j] : S.players[j].pos;
@@ -53,7 +53,7 @@
     abrindo3d = true; pintarBotao3d();
     const caixa = $('board3d');
     caixa.classList.remove('hidden'); $('board').classList.add('hidden');
-    caixa.style.cssText = 'aspect-ratio:5/4;width:100%;border-radius:17px;overflow:hidden;background:radial-gradient(#2a6b8c,#082b43)'; // provisório: o GPT pode estilizar .board3d
+    caixa.style.cssText = 'aspect-ratio:5/4;width:100%;max-height:88vh;border-radius:17px;overflow:hidden;background:radial-gradient(#2a6b8c,#082b43)'; // provisório: o GPT pode estilizar .board3d
     try {
       const teste = document.createElement('canvas');
       if (!(teste.getContext('webgl2') || teste.getContext('webgl'))) throw new Error('sem WebGL');
@@ -170,11 +170,15 @@
 
   async function animarRolagem(novo) {
     animando = true; clearTimeout(timer);
-    const quem = S.turn, origem = S.players[quem].pos, fast = rapido();
-    trilha = [];
+    // Tudo vem da jogada recebida (novo): quem andou, de onde e quantas casas.
+    // Sem movimento (3ª dupla, tentativa na delegacia) o peão não refaz trilha nenhuma.
+    const mov = novo.lastMove, quem = mov ? mov.player : novo.turn, fast = rapido();
+    const presoAntes = !!(S.players[quem] && S.players[quem].preso);
+    trilha = []; chegada = null;
+    if (mov && S.players[quem].pos !== mov.from) posVisual = { [quem]: mov.from };   // aparelho atrasado: parte do ponto certo
+    destino = mov ? (mov.from + mov.steps) % 40 : null;
     atualizar();
     try {
-      destino = novo.lastMove ? (origem + novo.lastMove.steps) % 40 : null;
       if (vista3d) {
         // Dados 3D: giram, quicam e param exatamente nas faces sorteadas (novo.dice). Só depois o peão anda.
         await vista3d.lancar(novo.dice, reduzido() ? 0 : fast ? 800 : 1700);
@@ -182,17 +186,20 @@
         for (let j = 0; j < (fast ? 4 : 9); j++) { dadosTemp = [d6(), d6()]; pintarDados(true); await dormir(fast ? 55 : 85); }
       }
       dadosTemp = novo.dice; pintarDados(false, novo.dice[0] + novo.dice[1]);
-      $('guide').firstChild.textContent = S.players[quem].name + ' tirou ' + novo.dice[0] + ' + ' + novo.dice[1] + ' = ' + (novo.dice[0] + novo.dice[1]) + '!';
+      $('guide').firstChild.textContent = novo.players[quem].name + ' tirou ' + novo.dice[0] + ' + ' + novo.dice[1] + ' = ' + (novo.dice[0] + novo.dice[1]) + '!';
       await dormir(fast ? 100 : 350);
-      if (novo.lastMove) {
-        for (let j = 1; j <= novo.lastMove.steps; j++) {
-          const pos = (origem + j) % 40;
+      if (mov) {
+        for (let j = 1; j <= mov.steps; j++) {
+          const pos = (mov.from + j) % 40;
           posVisual = { [quem]: pos }; trilha.push(pos);
           pintarPeoes(); await dormir(fast ? 45 : 145);
         }
       }
     } finally {
       animando = false; posVisual = null; trilha = []; dadosTemp = null; destino = null;
+      // Onde o jogador realmente parou (pode ser diferente do destino: "Vá preso", cartas, 3ª dupla)
+      const p = novo.players[quem];
+      chegada = { quem, casa: p.pos, estado: p.preso && !presoAntes ? 'preso' : p.preso ? 'parado' : 'chegou' };
       S = novo; selecionado = S.players[S.turn].pos;
       depois();
       if (pendente) { const p = pendente; pendente = null; receberEstado(p); }
@@ -272,6 +279,10 @@
     const atual = posDe(S.turn);
     casas.forEach((c, i) => {
       c.el.classList.toggle('current-tile', i === atual);
+      // casa de destino enquanto o peão anda (contorno provisório; o GPT pode estilizar .destino-alvo)
+      const alvo = animando && destino !== null && i === destino;
+      c.el.classList.toggle('destino-alvo', alvo);
+      c.el.style.outline = alvo ? '3px dashed #ffca28' : ''; c.el.style.outlineOffset = alvo ? '-4px' : '';
       c.el.classList.toggle('trail', trilha.includes(i));
       c.peoes.replaceChildren();
       S.players.forEach((p, j) => {
@@ -302,6 +313,8 @@
     atualizarBotoes();
     atualizarCompra();
     atualizarLeilao();
+    $('decisao').classList.toggle('hidden', $('purchase').classList.contains('hidden') && $('auction').classList.contains('hidden'));
+    atualizarFaixa();
     atualizarProposta();
     atualizarDetalhe();
     $('event').textContent = S.event ? 'Evento: ' + S.event.name + ' · aluguel x' + S.event.factor + ' em ' + R.doGrupo(S.event.group).map(k => NOMES[k]).join(', ') + ' (casas piscando)' : '';
@@ -342,32 +355,81 @@
     $('guide').replaceChildren(el('div', t), el('small', 'Seu saldo: ' + fmt(me.cash) + ' • Sua posição: ' + NOMES[me.pos]));
   }
 
+  // ---------- Faixa da jogada (acima do tabuleiro, igual em 2D e 3D) ----------
+  // De quem é a vez + destino do peão enquanto anda + onde realmente parou.
+  // Só mostra nomes de casas: não antecipa compra, aluguel nem outras decisões.
+  function atualizarFaixa() {
+    const faixa = $('faixaJogada');
+    let quem = S.turn, rotulo;
+    if (S.phase === 'over') rotulo = 'Partida encerrada';
+    else if (S.auction && !animando) { quem = S.auction.next; rotulo = 'Leilão · ' + (quem === EU ? 'seu lance' : 'lance de ' + S.players[quem].name); }
+    else if (S.offer && !animando) { quem = S.offer.to; rotulo = 'Negociação · ' + (quem === EU ? 'você responde' : S.players[quem].name + ' responde'); }
+    else rotulo = quem === EU ? 'Sua vez' : 'Vez de ' + S.players[quem].name;
+    faixa.style.setProperty('--cor-vez', CORES_JOG[quem]);
+    faixa.dataset.jogador = quem; faixa.classList.toggle('minha-vez', quem === EU && S.phase !== 'over');
+    // Estilo provisório só para funcionar (o GPT estiliza .faixa-jogada, .vez-cor, .vez-nome e .destino)
+    if (!faixa.style.display) {
+      Object.assign(faixa.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px', margin: '6px 2px' });
+      Object.assign($('vezCor').style, { width: '14px', height: '14px', borderRadius: '50%', border: '2px solid #fff', flex: 'none' });
+    }
+    $('vezCor').style.background = CORES_JOG[quem];
+    $('vezNome').textContent = rotulo;
+
+    if (chegada && (chegada.quem !== S.turn || S.phase === 'over')) chegada = null;   // virou o turno
+    let estado = '', texto = '';
+    const sujeito = j => j === EU ? '' : S.players[j].name + ' ';
+    if (animando && destino !== null) { estado = 'movendo'; texto = '→ ' + NOMES[destino]; }
+    else if (animando) { estado = 'rolando'; texto = 'jogando os dados…'; }
+    else if (S.auction || S.offer) { /* leilão e negociação têm o próprio painel */ }
+    else if (chegada) {
+      estado = chegada.estado;
+      texto = sujeito(chegada.quem) + (chegada.estado === 'preso' ? 'foi para a ' + NOMES[R.DELEGACIA] : chegada.estado === 'parado' ? 'continua na ' + NOMES[R.DELEGACIA] : 'parou em ' + NOMES[chegada.casa]);
+    } else if (S.phase === 'buy') { estado = 'chegou'; texto = sujeito(S.turn) + 'parou em ' + NOMES[S.players[S.turn].pos]; }   // ex.: depois de reconectar
+    texto = texto.charAt(0).toUpperCase() + texto.slice(1);
+    const d = $('destino'); d.dataset.estado = estado; d.textContent = texto;
+  }
+
   function atualizarBotoes() {
     const ator = R.quemJoga(S), me = S.players[EU];
     const minhaVez = ator === EU && S.turn === EU && !animando && !esperando && !S.offer && !S.auction && S.phase !== 'over';
-    const compra = minhaVez && S.phase === 'buy';
-    const roll = $('roll'), fianca = $('payJail'), comprar = $('buy'), fim = $('end');
+    const roll = $('roll'), fianca = $('payJail'), fim = $('end');
     roll.classList.toggle('hidden', !(minhaVez && S.phase === 'roll'));
     roll.textContent = me.preso ? 'Tentar dupla' : 'Jogar dados'; // o ícone de dados vem do CSS (visual do GPT)
     fianca.classList.toggle('hidden', !(minhaVez && S.phase === 'roll' && me.preso));
     fianca.textContent = 'Pagar fiança (' + fmt(R.FIANCA) + ')';
     fianca.disabled = me.cash < R.FIANCA;
-    comprar.classList.toggle('hidden', !compra);
-    comprar.disabled = !compra || me.cash < PROPS[me.pos].price;
-    fim.classList.toggle('hidden', !(minhaVez && (S.phase === 'buy' || S.phase === 'end')));
+    // Na compra, as decisões ficam no painel abaixo do tabuleiro (Comprar / Leiloar)
+    fim.classList.toggle('hidden', !(minhaVez && S.phase === 'end'));
     fim.classList.toggle('primary', S.phase === 'end');
-    fim.textContent = compra ? 'Não comprar / leilão' : S.extra && !me.preso ? 'Jogar novamente' : 'Encerrar turno';
+    fim.textContent = S.extra && !me.preso ? 'Jogar novamente' : 'Encerrar turno';
+    // Barra de ações vazia some (no celular ela fica presa embaixo e cobriria o tabuleiro)
+    const barra = roll.parentElement;
+    barra.classList.toggle('hidden', [roll, fianca, fim].every(b => b.classList.contains('hidden')));
   }
 
+  // ---------- Painel de decisão (abaixo do tabuleiro) ----------
+  // Todos veem o que está sendo decidido; só quem pode agir tem os botões habilitados.
+  let decisaoVista = -1;
   function atualizarCompra() {
-    const box = $('purchase'), p = S.players[EU], q = PROPS[p.pos];
-    const mostrar = S.turn === EU && S.phase === 'buy' && !animando && !S.offer;
-    box.classList.toggle('hidden', !mostrar); box.replaceChildren();
+    const box = $('purchase'), info = $('purchaseInfo');
+    const mostrar = S.phase === 'buy' && !animando && !S.offer && !S.auction;
+    box.classList.toggle('hidden', !mostrar); info.replaceChildren();
     if (!mostrar) return;
-    if (ARTE[p.pos]) { const im = el('img'); im.src = ARTE[p.pos]; im.alt = NOMES[p.pos]; box.append(im); }
-    box.append(el('strong', 'Você chegou em ' + NOMES[p.pos] + '!'), el('p', 'Preço: ' + fmt(q.price)),
-      el('p', q.group === 9 ? 'Aluguel: depende dos dados' : q.group === 8 ? 'Aluguel: ' + fmt(25) + ' (dobra a cada transporte seu)' : 'Aluguel inicial: ' + fmt(q.rent)),
-      el('p', p.cash >= q.price ? 'Saldo após compra: ' + fmt(p.cash - q.price) : 'Saldo insuficiente. Mande a leilão.'));
+    const dono = S.turn, p = S.players[dono], i = p.pos, q = PROPS[i], eu = dono === EU;
+    const posso = eu && R.quemJoga(S) === EU && !esperando;
+    box.dataset.jogador = dono; box.classList.toggle('minha-decisao', eu);
+    if (ARTE[i]) { const im = el('img'); im.src = ARTE[i]; im.alt = NOMES[i]; info.append(im); }
+    info.append(el('strong', NOMES[i], 'decisao-casa'),
+      el('p', 'Preço: ' + fmt(q.price), 'decisao-preco'),
+      el('p', q.group === 9 ? 'Aluguel: depende dos dados' : q.group === 8 ? 'Aluguel: ' + fmt(25) + ' (dobra a cada transporte do dono)' : 'Aluguel inicial: ' + fmt(q.rent), 'decisao-aluguel'));
+    if (eu) info.append(el('p', p.cash >= q.price ? 'Seu saldo depois da compra: ' + fmt(p.cash - q.price) : 'Saldo insuficiente: mande a leilão.', 'decisao-saldo'));
+    $('buy').disabled = !posso || p.cash < q.price;
+    $('leiloar').disabled = !posso;
+    $('decisaoStatus').textContent = eu ? (esperando ? 'Enviando…' : '') : 'Aguardando ' + p.name + ' decidir…';
+    // No celular, traz o painel para a tela quando a decisão é sua (sem cobrir o tabuleiro)
+    if (posso && decisaoVista !== S.n && matchMedia('(max-width: 800px)').matches) {
+      decisaoVista = S.n; requestAnimationFrame(() => $('decisao').scrollIntoView({ block: 'nearest', behavior: reduzido() ? 'auto' : 'smooth' }));
+    }
   }
 
   function atualizarLeilao() {
@@ -376,13 +438,16 @@
     if (!a) return;
     box.append(el('b', '🔨 Leilão: ' + NOMES[a.tile] + ' (vale ' + fmt(PROPS[a.tile].price) + ')'),
       el('p', a.winner < 0 ? 'Sem lance ainda • mínimo ' + fmt(a.min) : 'Lance atual: ' + fmt(a.bid) + ' • ' + S.players[a.winner].name),
-      el('p', 'Vez de ' + S.players[a.next].name));
-    if (a.next === EU) {
-      const cash = S.players[EU].cash, m = R.lanceMinimo(a), m2 = m + 40;
-      box.append(botao('Lance de ' + fmt(m), () => minha('bid', { amount: m }), cash >= m, 'verde'),
-        botao('Lance de ' + fmt(m2), () => minha('bid', { amount: m2 }), cash >= m2, 'verde'),
-        botao('Desistir', () => minha('fold'), true, 'vermelho'));
-    }
+      el('p', a.next === EU ? 'Sua vez de dar lance' : 'Vez de ' + S.players[a.next].name, 'leilao-vez'));
+    if (a.out[EU] || S.players[EU].dead) { box.append(el('p', 'Você está fora deste leilão.', 'leilao-fora')); return; }
+    // Os botões aparecem para quem ainda está no leilão, mas só funcionam na sua vez
+    const vez = a.next === EU && !animando && !esperando;
+    const cash = S.players[EU].cash, m = R.lanceMinimo(a), m2 = m + 40;
+    const linha = el('div', undefined, 'decisao-botoes');
+    linha.append(botao('Lance de ' + fmt(m), () => minha('bid', { amount: m }), vez && cash >= m, 'verde'),
+      botao('Lance de ' + fmt(m2), () => minha('bid', { amount: m2 }), vez && cash >= m2, 'verde'),
+      botao('Desistir', () => minha('fold'), vez, 'vermelho'));
+    box.append(linha);
   }
 
   function descreverProposta(o) {
@@ -736,8 +801,9 @@
   $('roll').onclick = () => minha('roll');
   $('payJail').onclick = () => minha('payJail');
   $('buy').onclick = () => minha('buy');
+  $('leiloar').onclick = () => minha('auction');
   $('end').onclick = () => minha(S.phase === 'buy' ? 'auction' : 'endTurn');
 
   // Usado pelos testes automáticos
-  window.__jogo = { estado: () => S, enviar, eu: () => EU, sala: () => sala, vista3d: () => vista3d };
+  window.__jogo = { estado: () => S, enviar, eu: () => EU, sala: () => sala, vista3d: () => vista3d, redesenhar: () => atualizar() };
 })();
