@@ -90,3 +90,29 @@ header b{color:#fff;text-shadow:0 2px 2px #001a2a;font-weight:900}
 .right details:has(#trade)>summary::before{background-image:var(--rm-icon-negociar)}
 .player:not(.faliu)>div::before{background-image:var(--rm-icon-dinheiro);width:18px;height:18px;margin-right:4px}
 @media(max-width:600px){.player:not(.faliu)>div::before{width:14px;height:14px}}
+
+/* Gameplay V2 — acabamento visual da etapa 2 (PR 17) */
+#obra{min-width:0;margin:8px 0;padding:12px;border:2px solid #e9bd59;border-radius:15px;background:linear-gradient(155deg,#184b70,#08283f);box-shadow:inset 0 1px #ffffff30,0 4px 10px #00152270;color:#f7f3e9}
+#obraInfo{min-width:0;overflow-wrap:anywhere}
+#obraInfo img{max-width:100%;object-fit:cover;border:1px solid #d9b76c;border-radius:8px}
+#obraInfo .decisao-casa{color:#ffe19a;font-weight:900}
+#obraInfo p{margin:5px 0;line-height:1.35}
+#obraInfo .obra-nivel{color:#ffe39a;font-weight:800;background:#08263b;border:1px solid #b39148;border-radius:8px;padding:6px 9px}
+#obraInfo .decisao-preco{color:#fff1cb;font-variant-numeric:tabular-nums}
+#obraInfo .decisao-aluguel{color:#a4f1b8;font-weight:700;font-variant-numeric:tabular-nums}
+#obraInfo .decisao-saldo{color:#d7e9f5;font-variant-numeric:tabular-nums}
+#obra .decisao-botoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#obra .decisao-botoes button{flex:1 1 120px;min-width:0;min-height:44px;white-space:normal}
+#construirAqui:not(:disabled){background:linear-gradient(#43b963,#16753d);border-color:#95e3a5;color:#fff}
+#pularObra{background:linear-gradient(#3377a0,#153d5b);border-color:#80b3d6;color:#fff}
+#obraStatus{margin:8px 0 0;color:#ffdf9b;font-size:.85rem;line-height:1.4}
+#obraStatus:empty{display:none}
+#resumoCasa.decisao-resumo{margin:8px 0;padding:10px 12px;border:1px solid #779eb8;border-left:4px solid #8dbde1;border-radius:11px;background:#123a55;color:#eef7ff;line-height:1.45;overflow-wrap:anywhere}
+#resumoCasa.decisao-resumo[data-tipo="sorte"]{border-color:#d4b55c}
+#resumoCasa.decisao-resumo[data-tipo="reves"]{border-color:#cf9a65}
+#resumoCasa.decisao-resumo[data-sentido="recebeu"]{background:#103e30;border-color:#76d6a0;color:#d9ffe7}
+#resumoCasa.decisao-resumo[data-sentido="pagou"]{background:#492b31;border-color:#eea59a;color:#fff0e9}
+.tile.obra-nova{animation:rm-obra-brilho 1.2s ease-out}
+@keyframes rm-obra-brilho{0%,100%{filter:none}25%{filter:brightness(1.28) saturate(1.12)}65%{filter:brightness(1.08)}}
+@media(max-width:600px){#obra{padding:9px;margin:6px 0}#obraInfo p{font-size:.82rem}#obra .decisao-botoes{gap:6px}#obra .decisao-botoes button{flex-basis:105px;padding:8px}#resumoCasa.decisao-resumo{font-size:.82rem;padding:8px 10px}}
+@media(prefers-reduced-motion:reduce){.tile.obra-nova{animation:none}}
