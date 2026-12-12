@@ -18,7 +18,7 @@ async function abrir(browser, aparelho, extra = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', e => erros.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) erros.push('console: ' + m.text()); });
-  await page.goto(URL); await page.fill('#name', 'Ana'); await page.selectOption('#count', '8'); await page.click('#start');
+  await page.goto(URL); await page.fill('#name', 'Ana'); await page.selectOption('#count', '8'); await page.selectOption('#mode', 'resenha'); await page.click('#start');   // Resenha: o padrão agora é o Turbo
   await page.waitForFunction(() => window.__jogo.vista3d(), null, { timeout: 60000 });
   await page.waitForFunction(() => window.__jogo.vista3d().modelosCarregados().includes('foliao'), null, { timeout: 90000 });
   await page.waitForFunction(() => { const s = window.__jogo.estado(); return s.turn === 0 && s.phase === 'roll'; }, null, { timeout: 60000 });

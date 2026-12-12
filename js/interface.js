@@ -51,6 +51,28 @@
   const MAPA_PREMIUM = BUSCA.has('mapapremium');
   const CENARIO = MAPA_PREMIUM ? 'premium' : PROTOTIPOS ? 'prototipo' : null;
   if (CENARIO) document.documentElement.dataset.cenario = CENARIO;
+  // Modo de gravação (?gravacao), para o reel: sem HUD, cartões e barra (só o tabuleiro). Teclas no computador:
+  // H mostra/esconde a interface; P faz o passeio da câmera do Ibura até Boa Viagem (P de novo ou Esc para).
+  const GRAVACAO = BUSCA.has('gravacao');
+  let passeio = null;
+  if (GRAVACAO) document.documentElement.classList.add('gravacao');
+  function passear() {
+    clearInterval(passeio && passeio.t);
+    if (passeio) { passeio = null; desenhar3d(); return; }
+    passeio = { casa: 1 };   // Ibura (80 mil) → Boa Viagem (600 mil), pela ordem do tabuleiro
+    passeio.t = setInterval(() => {
+      if (passeio.casa >= 39) { clearInterval(passeio.t); setTimeout(() => { passeio = null; desenhar3d(); }, 2500); return; }
+      passeio.casa++; desenhar3d();
+    }, 420);
+    desenhar3d();
+  }
+  if (GRAVACAO) document.addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('input, select, textarea')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'h') document.documentElement.classList.toggle('gravacao');
+    else if (k === 'p') passear();
+    else if (k === 'escape' && passeio) passear();
+  });
   const numero = k => { const v = parseFloat(BUSCA.get(k)); return Number.isFinite(v) ? v : undefined; };
   // Construções PC V2 (candidatas do GPT, teste): ?prediospremium usa models/buildings/premium/ no Premium do computador
   const PREDIOS_PREMIUM = BUSCA.has('prediospremium');
@@ -63,6 +85,7 @@
   const reduzido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Para onde a câmera 3D olha: dados rolando → peão andando → casa de chegada → visão geral
   function focoCamera() {
+    if (passeio) return { modo: 'casa', casa: passeio.casa };   // modo de gravação: câmera passeando pelas casas
     // levado direto (voo até a delegacia): a câmera abre para a visão geral, que mostra o voo inteiro
     if (animando) return !passoAtual ? { modo: 'dados', jogador: quemRola } : passoAtual.tipo === 'andar' ? { modo: 'peao', jogador: passoAtual.jogador } : { modo: 'geral' };
     if (chegada && S.phase !== 'over' && chegada.quem === S.turn && !S.offer &&
@@ -676,7 +699,7 @@
         t.classList.add('sem-arte'); t.append(el('span', EMOJI[i], 'emoji'));
         t.style.background = 'linear-gradient(160deg,#fff8e6 35%,' + CORES_GRUPO[PROPS[i].group] + '66)';
       }
-      t.append(el('span', ROTULO[i] || nome, 'nome'));
+      const rot = el('span', (ROTULO[i] || nome).replace(/\u00ad/g, ''), 'nome'); rot.dataset.hifen = ROTULO[i] || nome; t.append(rot);
       let preco = null;
       if (PROPS[i]) { preco = el('small'); t.append(preco); }
       if (SIMBOLO[i]) t.append(el('span', SIMBOLO[i], 'symbol'));
@@ -686,6 +709,36 @@
       b.append(t);
       casas.push({ el: t, preco, peoes });
     });
+    new ResizeObserver(() => ajustarNomes()).observe(b);
+  }
+
+  // Nomes das casas no 2D sem quebrar no meio da palavra: cada palavra cabe inteira numa linha, no máximo
+  // 2 linhas. Só reduz a letra (variável --nome-escala, de 1 até 0,7; menor que isso, volta o hífen combinado), nunca aumenta; o CSS do GPT pode mudar a base.
+  const medidor = document.createElement('canvas').getContext('2d');
+  function ajustarNomes() {
+    for (const { el: t } of casas) {
+      const n = t.querySelector('.nome');
+      if (!n) continue;
+      const inteiro = n.dataset.hifen.replace(/\u00ad/g, '');
+      if (n.textContent !== inteiro) n.textContent = inteiro;
+      n.style.setProperty('--nome-escala', '1');
+      const largura = n.clientWidth;
+      if (!largura) continue;   // tabuleiro escondido (visão 3D): ajusta quando aparecer
+      const cs = getComputedStyle(n), fonte = parseFloat(cs.fontSize);
+      medidor.font = cs.fontWeight + ' ' + fonte + 'px ' + cs.fontFamily;
+      const palavras = n.textContent.replace(/\u00ad/g, '').split(' '), w = palavras.map(p => medidor.measureText(p).width), espaco = medidor.measureText(' ').width;
+      const linhas = esc => { let k = 1, atual = 0; w.forEach(x => { const l = atual ? atual + espaco * esc + x * esc : x * esc; if (l > largura - 1 && atual) { k++; atual = x * esc; } else atual = l; }); return k; };
+      let esc = Math.min(1, (largura - 1) / Math.max(...w));
+      while (esc > 0.7 && linhas(esc) > 2) esc -= 0.02;
+      esc = Math.max(0.7, esc);
+      // tabuleiro pequeno demais até com a letra a 70%: volta o hífen combinado (Encruzi-lhada) em vez de cortar
+      if (Math.max(...w) * esc > largura - 1) {
+        if (n.dataset.hifen.includes('\u00ad')) n.textContent = n.dataset.hifen;
+        else esc = Math.max(0.5, (largura - 1) / Math.max(...w));   // sem ponto de hífen: encolhe mais para não cortar
+      }
+      n.style.setProperty('--nome-escala', esc.toFixed(3));
+      n.dataset.linhas = linhas(esc);
+    }
   }
 
   function pintarDados(rolando, total) {
@@ -1157,7 +1210,40 @@
   const linkConvite = c => location.origin + location.pathname + '?sala=' + c;
   const novoToken = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
   const telas = ['menu', 'lobby', 'game'];
-  const mostrarTela = id => telas.forEach(t => $(t).classList.toggle('hidden', t !== id));
+  const mostrarTela = id => { telas.forEach(t => $(t).classList.toggle('hidden', t !== id)); if (id === 'menu') ligarVitrine(); else desligarVitrine(); };
+
+  // Vitrine da tela inicial (computador): o tabuleiro 3D girando devagar atrás do menu, com prédios e peões
+  // de exemplo. Só com tela grande, mouse e WebGL; ?semvitrine desliga. Some ao entrar numa sala ou partida.
+  let vitrine = null, abrindoVitrine = false;
+  const querVitrine = () => !BUSCA.has('semvitrine') && matchMedia('(min-width: 1024px) and (min-height: 550px) and (pointer: fine)').matches;
+  async function ligarVitrine() {
+    if (vitrine || abrindoVitrine || !querVitrine()) return;
+    const caixa = $('vitrine');
+    abrindoVitrine = true;
+    try {
+      const teste = document.createElement('canvas');
+      if (!(teste.getContext('webgl2') || teste.getContext('webgl'))) return;
+      const m = await import(new URL('js/tabuleiro3d.js' + (VERSAO ? '?v=' + VERSAO : ''), document.baseURI).href);
+      if (!abrindoVitrine) return;
+      caixa.classList.remove('hidden');
+      const v = await m.criar(caixa, { NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, rotulo: i => ROTULO[i] || NOMES[i], aoTocarCasa: () => { },
+        vitrine: true, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM });
+      if (!abrindoVitrine) { v.destruir(); caixa.classList.add('hidden'); return; }
+      vitrine = v;
+      // Exemplo fixo: Boa Viagem, Marco Zero e Recife Antigo construídos; quatro peões espalhados
+      const owners = { 1: 0, 3: 0, 6: 1, 8: 1, 9: 1, 16: 2, 18: 2, 19: 2, 31: 3, 32: 3, 34: 0, 37: 1, 39: 1 };
+      const levels = { 1: 1, 3: 2, 6: 1, 8: 3, 9: 2, 16: 1, 18: 4, 19: 2, 31: 1, 32: 3, 34: 3, 37: 2, 39: 4 };
+      vitrine.desenhar({ jogadores: [5, 12, 24, 38].map(pos => ({ pos, dead: false })), vez: 0, atual: 5, trilha: [], selecionado: null,
+        owners, levels, mortgages: {}, eventoGrupo: null, cores: CORES_JOG, dados: [3, 4], rolando: false, destino: null,
+        passoMs: 145, voando: null, vooMs: 600, camera: { modo: 'geral' }, marcas: [] });
+    } catch (e) { console.warn('Vitrine 3D indisponível:', e); caixa.classList.add('hidden'); }
+    finally { abrindoVitrine = false; }
+  }
+  function desligarVitrine() {
+    abrindoVitrine = false;
+    if (vitrine) { vitrine.destruir(); vitrine = null; }
+    $('vitrine').classList.add('hidden');
+  }
   const ERROS_REDE = {
     'sala-nao-encontrada': 'Sala não encontrada. Confira o código ou peça um link novo ao anfitrião.',
     'sem-conexao': 'Não deu para conectar com o anfitrião. Tentem os dois no mesmo Wi-Fi ou troquem de rede.',
@@ -1374,6 +1460,7 @@
     if (quer3d()) ligar3d();
   }
 
+  if (!$('menu').classList.contains('hidden')) ligarVitrine();
   $('menu').style.backgroundImage = $('lobby').style.backgroundImage = 'linear-gradient(90deg,#06263c55,transparent),url(img/menu.webp)';
   try { $('name').value = localStorage.getItem(CHAVE_NOME) || ''; } catch (e) { }
   const save = lerSave();
@@ -1390,6 +1477,21 @@
   $('fundoGaveta').onclick = fecharGavetas;
   $('fecharFicha').onclick = fecharFicha;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { fecharGavetas(); fecharFicha(); fecharFim(); } });
+  // Computador: Espaço ou Enter faz a ação principal da vez ("Jogar dados" ou "Encerrar turno"), menos cliques por turno.
+  // Não age com foco num campo, botão ou menu (lá o Enter já tem dono) nem com gaveta, ficha ou janela de decisão aberta.
+  document.addEventListener('keydown', e => {
+    if (!(e.key === ' ' || e.key === 'Enter') || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.target.closest && e.target.closest('input, select, textarea, button, a, summary, [contenteditable]')) return;
+    if (!S || $('game').classList.contains('hidden') || document.querySelector('aside.gaveta:not(.hidden), #fichaCasa:not(.hidden), #janelaDecisao:not(.hidden), #fimDeJogo:not(.hidden)')) return;
+    const b = ['roll', 'end'].map($).find(x => x && !x.disabled && !x.classList.contains('hidden') && x.offsetParent);
+    if (!b) return;
+    e.preventDefault(); b.click();
+  });
+  ['roll', 'end'].forEach(id => { $(id).setAttribute('aria-keyshortcuts', 'Space Enter'); $(id).title = 'Atalho: Espaço ou Enter'; });
+  // Bots: velocidade rápida por padrão no computador (no celular continua normal); a escolha fica guardada
+  const VELOCIDADE = 'recife-velocidade';
+  $('speed').value = localStorage.getItem(VELOCIDADE) || (matchMedia('(pointer: coarse)').matches ? 'normal' : 'fast');
+  $('speed').addEventListener('change', () => localStorage.setItem(VELOCIDADE, $('speed').value));
   addEventListener('resize', () => { if (S && !$('game').classList.contains('hidden')) { organizarMesa(); posicionarJanela(); } });
 
   // ---------- Ajustes de teste (Turbo) ----------

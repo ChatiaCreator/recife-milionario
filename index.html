@@ -5,11 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recife Milionário • V0.5</title>
 <!-- ?v=… muda a cada atualização: o celular nunca mistura a página nova com arquivos antigos guardados (cache) -->
-<link rel="stylesheet" href="css/estilo.css?v=0.9.8">
+<link rel="stylesheet" href="css/estilo.css?v=0.9.9">
 <!-- Complemento do Premium Game Studio (GPT): avatares, cartas, efeitos, vitória, menu e lobby. Vem depois do estilo.css. -->
-<link rel="stylesheet" href="css/premium-studio.css?v=0.9.8">
+<link rel="stylesheet" href="css/premium-studio.css?v=0.9.9">
 <!-- Estilo provisório da Etapa 3, só para funcionar. :where() não pesa nada: qualquer regra do css/estilo.css (GPT) vence. -->
 <style id="estilo-provisorio">
+/* Nome das casas no 2D: o JS só reduz (--nome-escala) para nenhuma palavra quebrar ao meio */
+:where(#board .tile>.nome){font-size:calc(1em * var(--nome-escala,1))}
+/* Vitrine da tela inicial (computador): tabuleiro 3D atrás do menu, à direita do painel; não recebe clique */
+:where(#vitrine){position:fixed;top:0;right:0;bottom:0;left:min(42vw,540px);z-index:0;pointer-events:none}
+:where(#menu>.menu){position:relative;z-index:1}
+/* Modo de gravação (?gravacao, tecla H): esconde a interface do jogo e deixa só o tabuleiro */
+:where(.gravacao) :where(#hudTopo, #players, #barraAcoes, #message, #janelaDecisao, #fichaCasa, #medidorFps, .gaveta){visibility:hidden}
 /* M1: a faixa de jogadores fica numa linha só (com rolagem), sem herdar o flex-wrap antigo de .players no celular. Peso de uma classe: qualquer regra .mapa-jogo do GPT vence. */
 .mesa-jogadores:where(.mapa-jogo *){flex-wrap:nowrap}
 /* M1: aviso no lugar dos botões quando não é hora de apertar nada (botão desabilitado: herda a altura dos botões da barra) para o tabuleiro não mudar de tamanho. */
@@ -62,10 +69,11 @@
 </head>
 <body>
 <div id="menu">
+  <div id="vitrine" class="vitrine hidden" aria-hidden="true"></div>
   <div class="menu">
     <img id="logo" src="img/logo.webp" alt="Recife Milionário">
     <h2>Do mangue ao milhão</h2>
-    <p>V0.5 • Jogue com os amigos ou contra os bots</p>
+    <p>V0.9 • Jogue com os amigos ou contra os bots</p>
     <p id="convite" class="hidden"></p>
     <input id="name" placeholder="Seu nome" maxlength="22" autocomplete="nickname">
     <button id="resume" class="hidden">Continuar partida salva</button>
@@ -83,10 +91,10 @@
       <option value="6">6 jogadores</option><option value="7">7 jogadores</option><option value="8">8 jogadores</option>
     </select>
     <select id="mode">
+      <option value="turbo" selected>Turbo Recife · recomendado (15 rodadas)</option>
+      <option value="resenha">Resenha (25 rodadas)</option>
       <option value="classic">Clássico (até 40 rodadas)</option>
-      <option value="resenha" selected>Resenha (25 rodadas)</option>
       <option value="chaos">Caos Recifense (15 rodadas)</option>
-      <option value="turbo">Turbo Recife · novo (15 rodadas)</option>
     </select>
     <div id="ajustes" class="hidden">
       <p class="ajustes-titulo"><strong>Ajustes de teste</strong> · valem só no Turbo Recife, neste aparelho</p>
@@ -242,10 +250,10 @@
 </main>
 <div id="aviso" class="hidden" role="alert"></div>
 
-<script src="js/vendor/peerjs.min.js?v=0.9.8"></script>
-<script src="js/regras.js?v=0.9.8"></script>
-<script src="js/bots.js?v=0.9.8"></script>
-<script src="js/rede.js?v=0.9.8"></script>
-<script src="js/interface.js?v=0.9.8"></script>
+<script src="js/vendor/peerjs.min.js?v=0.9.9"></script>
+<script src="js/regras.js?v=0.9.9"></script>
+<script src="js/bots.js?v=0.9.9"></script>
+<script src="js/rede.js?v=0.9.9"></script>
+<script src="js/interface.js?v=0.9.9"></script>
 </body>
 </html>

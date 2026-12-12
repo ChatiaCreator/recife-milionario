@@ -92,7 +92,7 @@ export async function criar(container, op) {
   let pixelAtual = qualidade === 'premium' && !leve ? Math.max(pixelBase, Q.pixel) : pixelBase;
   renderer.setPixelRatio(pixelAtual);
   renderer.shadowMap.enabled = Q.sombras;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;   // r187: o PCFSoft foi removido (já caía neste)
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.className = 'board3d-canvas';
   renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
@@ -1206,6 +1206,24 @@ export async function criar(container, op) {
   const aoMover = e => { if (e.buttons && inicioToque && Math.hypot(e.clientX - inicioToque[0], e.clientY - inicioToque[1]) > 8) pegou(); };
   renderer.domElement.addEventListener('pointermove', aoMover);
   renderer.domElement.addEventListener('wheel', pegou, { passive: true });
+  // Vitrine da tela inicial (op.vitrine): sem toque, a câmera gira devagar em volta do tabuleiro
+  // (parada com movimento reduzido). O jogo não usa este modo.
+  const VITRINE = !!op.vitrine;
+  if (VITRINE) {
+    manual = true;
+    controles.enabled = false;
+    controles.target.set(0, 0, 0.45);
+    camera.position.sub(controles.target).multiplyScalar(1.24).add(controles.target);   // folga para os cantos no balanço
+    controles.update();
+  }
+  // balanço de ±15° em volta do centro, um vaivém a cada ~24 s (o texto das casas nunca fica de cabeça para baixo)
+  const baseVitrine = camera.position.clone().sub(controles.target);
+  function balancarVitrine(agora) {
+    if (movimentoReduzido) return;
+    const a = Math.sin(agora / 24000 * Math.PI * 2) * 0.26;
+    camera.position.copy(baseVitrine).applyAxisAngle(CIMA_Y, a).add(controles.target);
+    camera.lookAt(controles.target);
+  }
   function soltarManual() {
     // volta ao automático a partir de onde a pessoa deixou a câmera (sem pulo)
     manual = false;
@@ -1243,7 +1261,7 @@ export async function criar(container, op) {
     quadro = requestAnimationFrame(laco);
     const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
     if (document.hidden) return;
-    if (manual) controles.update(); else moverCamera(dt);
+    if (VITRINE) balancarVitrine(agora); else if (manual) controles.update(); else moverCamera(dt);
     const chave = camera.position.toArray().map(v => v.toFixed(2)).join() + controles.target.toArray().map(v => v.toFixed(2)).join();
     if (chave !== selosEm) { selosEm = chave; orientarSelos(); }
     animarPeoes(agora, dt);

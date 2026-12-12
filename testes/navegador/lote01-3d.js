@@ -16,7 +16,7 @@ async function abrir(browser, opts, n, nome) {
   await page.goto(URL);
   await page.fill('#name', 'Ana');
   await page.selectOption('#count', String(n));
-  await page.click('#start');
+  await page.selectOption('#mode', 'resenha'); await page.click('#start');   // Resenha: o padrão agora é o Turbo
   await page.waitForFunction(() => window.__jogo.vista3d(), null, { timeout: 60000 });
   await page.waitForFunction(() => window.__jogo.vista3d().modelosCarregados().includes('foliao'), null, { timeout: 60000 });
   await page.evaluate(() => { document.getElementById('speed').value = 'fast'; });
