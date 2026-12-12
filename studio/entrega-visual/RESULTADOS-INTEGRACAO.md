@@ -42,7 +42,7 @@ Endereço para avaliar o cenário: `https://chatiacreator.github.io/recife-milio
 | `fluxo-jogada.js` (inclui anfitrião x convidado) | passou |
 | `turbo-obra.js` | passou |
 | `construcoes-3d.js` | passou |
-| `lote01-3d.js` (2 a 8 jogadores) | passou |
+| `lote01-3d.js` (2 a 8 jogadores) | passou (sozinho; leva mais de 10 min no swiftshader e estoura o limite de 590 s quando roda junto com outros) |
 
 ### Desempenho medido (swiftshader = processador, não representa celular real)
 
