@@ -92,7 +92,7 @@ const montar = (page, donos = {}, niveis = {}, cash) => page.evaluate(([d, n, c]
     await page.waitForTimeout(150);
     const efeito = await page.evaluate(() => ({ moedas: document.querySelectorAll('.moeda-voando').length, delta: [...document.querySelectorAll('.player[data-jogador="1"] .saldo-delta')].map(e => e.dataset.sentido + ' ' + e.textContent), ana: document.querySelectorAll('.player[data-jogador="0"] .saldo-delta').length }));
     ok(efeito.moedas >= 1, 'uma moeda voa da Ana para o dono');
-    ok(efeito.delta.some(t => /^sobe \+R\$ 550\.000$/.test(t)) && efeito.ana === 1, 'saldos mostram a diferença (dono: ' + efeito.delta.join(' | ') + ')');
+    ok(efeito.delta.some(t => /^sobe \+R\$ 550(\.000| mil)$/.test(t)) && efeito.ana === 1, 'saldos mostram a diferença (dono: ' + efeito.delta.join(' | ') + ')');
     const st = await page.evaluate(() => ({ s: window.__jogo.estado(), resumo: document.getElementById('resumoCasa').textContent }));
     ok(st.s.players[1].cash - saldoBot0 === st.s.pagamento.devido && !st.s.players[0].dead, 'o dono recebeu o aluguel inteiro e a Ana não faliu');
     ok(/Você pagou .* de aluguel para Bot 1/.test(st.resumo), 'resumo: "' + st.resumo + '"');
@@ -120,7 +120,9 @@ const montar = (page, donos = {}, niveis = {}, cash) => page.evaluate(([d, n, c]
     await rolar(page, [2, 4]); await chegou(page); await page.waitForTimeout(300);
     const r = await page.evaluate(() => ({ moedas: window.__moedas, saldo: document.querySelector('.player[data-jogador="0"] .player-saldo').textContent, cash: window.__jogo.estado().players[0].cash }));
     ok(r.moedas === 0, 'com movimento reduzido, nenhuma moeda voa');
-    ok(r.saldo === 'R$ ' + (r.cash * 1000).toLocaleString('pt-BR'), 'saldo vai direto ao valor final (' + r.saldo + ')');
+    // no celular em pé o cartão abrevia (R$ 1,55 mi / R$ 950 mil)
+    const curto = r.cash >= 1000 ? 'R$ ' + (Math.floor(r.cash / 10) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi' : 'R$ ' + r.cash.toLocaleString('pt-BR') + ' mil';
+    ok(r.saldo === 'R$ ' + (r.cash * 1000).toLocaleString('pt-BR') || r.saldo === curto, 'saldo vai direto ao valor final (' + r.saldo + ')');
     await ctx.close();
   }
 

@@ -13,7 +13,7 @@
   const VERSAO = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '';
   // Página antiga guardada no celular (cache) com código novo: faltam peças da página e o jogo travaria.
   // Recarrega uma vez para buscar a página nova.
-  if (['decisao', 'faixaJogada', 'leiloar', 'purchaseInfo', 'obra', 'resumoCasa', 'relogio', 'divida', 'efeitos'].some(id => !document.getElementById(id))) {
+  if (['decisao', 'faixaJogada', 'leiloar', 'purchaseInfo', 'obra', 'resumoCasa', 'relogio', 'divida', 'efeitos', 'mesa', 'barraAcoes', 'janelaDecisao', 'fichaCasa', 'gavetaHistorico'].some(id => !document.getElementById(id))) {
     let tentou = false;
     try { tentou = sessionStorage.getItem('recife-recarregou') === '1'; sessionStorage.setItem('recife-recarregou', '1'); } catch (e) { }
     if (!tentou) { location.reload(); return; }
@@ -76,7 +76,6 @@
     abrindo3d = true; pintarBotao3d();
     const caixa = $('board3d');
     caixa.classList.remove('hidden'); $('board').classList.add('hidden');
-    caixa.style.cssText = 'aspect-ratio:5/4;width:100%;max-height:88vh;border-radius:17px;overflow:hidden;background:radial-gradient(#2a6b8c,#082b43)'; // provisório: o GPT pode estilizar .board3d
     try {
       const teste = document.createElement('canvas');
       if (!(teste.getContext('webgl2') || teste.getContext('webgl'))) throw new Error('sem WebGL');
@@ -84,7 +83,7 @@
       const v = await m.criar(caixa, {
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],
-        aoTocarCasa: i => { selecionado = i; atualizarDetalhe(); atualizarGestao(); },
+        aoTocarCasa: i => abrirFicha(i),
       });
       if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
       vista3d = v; desenhar3d();
@@ -255,6 +254,87 @@
     }
   }
 
+  // ---------- Mesa (MAP EXPERIENCE · M1) ----------
+  // O visual é do GPT (css/estilo.css, dentro de .mapa-jogo). Aqui só a parte funcional:
+  // atributos de tela, janela contextual, ficha da casa, aviso curto e gavetas.
+  function organizarMesa() {
+    const g = $('game'), w = innerWidth, h = innerHeight;
+    g.dataset.jogadores = S.players.length;
+    g.dataset.orientacao = w > h ? 'paisagem' : 'retrato';
+    g.dataset.tela = w >= 1024 ? 'pc' : w >= 700 ? 'tablet' : 'celular';
+    g.dataset.visao = vista3d ? '3d' : '2d';
+  }
+  // Onde está uma casa na tela (2D ou 3D)
+  function casaNaTelaXY(i) {
+    if (vista3d && vista3d.casaNaTela) { const [x, y] = vista3d.casaNaTela(i); if (Number.isFinite(x)) return { x, y }; }
+    const c = casas[i]; if (!c || !c.el.offsetParent) return null;
+    const r = c.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  // Janela de decisão e ficha ficam do lado oposto ao da casa ativa (no celular em pé: embaixo ou em cima)
+  function ladoLivre(i) {
+    const p = i === undefined || i === null ? null : casaNaTelaXY(i), r = $('mesa').getBoundingClientRect();
+    if (!p) return 'direita';
+    // Celular em pé: a janela fica embaixo; se a casa estiver na metade de baixo, vai para cima
+    if (innerWidth < 700 && innerHeight > innerWidth) { const t = document.querySelector('.mesa-tabuleiro').getBoundingClientRect(); return p.y > t.top + t.height / 2 ? 'cima' : 'baixo'; }
+    return p.x > r.left + r.width / 2 ? 'esquerda' : 'direita';
+  }
+  function posicionarJanela() {
+    const j = $('janelaDecisao'), aberta = !$('decisao').classList.contains('hidden');
+    j.classList.toggle('hidden', !aberta);
+    if (!aberta) { janelaVista = ''; return; }
+    j.dataset.lado = ladoLivre(S.players[S.turn].pos); marcarTopoTabuleiro(j);
+    // Decisão nova: rola a janela até os botões, para não precisar procurar (a arte fica por cima)
+    const painel = [...$('decisao').children].find(e => !e.classList.contains('hidden'));
+    const chave = (S.n || 0) + ':' + S.turn + ':' + (painel ? painel.id : '');
+    if (chave === janelaVista || !painel) return;
+    janelaVista = chave;
+    const botoes = painel.querySelector('.decisao-botoes') || painel.querySelector('button:not(:disabled)');
+    if (!botoes) return;
+    const rolar = () => {
+      if (janelaVista !== chave) return;
+      const jr = j.getBoundingClientRect(), br = botoes.getBoundingClientRect();
+      if (br.bottom > jr.bottom) j.scrollTop += br.bottom - jr.bottom + 8;
+    };
+    rolar();
+    // a arte da casa pode carregar depois e empurrar os botões para baixo
+    painel.querySelectorAll('img').forEach(im => { if (!im.complete) im.addEventListener('load', rolar, { once: true }); });
+  }
+  // Altura do topo do tabuleiro dentro da mesa (a janela "cima" começa ali, sem cobrir o HUD)
+  function marcarTopoTabuleiro(el) {
+    const pai = el.offsetParent, w = document.querySelector('.mesa-tabuleiro');
+    if (!pai || !w) return;
+    el.style.setProperty('--janela-topo', Math.round(w.getBoundingClientRect().top - pai.getBoundingClientRect().top + 4) + 'px');
+  }
+  let janelaVista = '';
+  function abrirFicha(i) {
+    selecionado = i; atualizarDetalhe(); atualizarGestao();
+    const f = $('fichaCasa'); f.dataset.lado = ladoLivre(i); f.dataset.casa = i; f.classList.remove('hidden'); marcarTopoTabuleiro(f);
+  }
+  const fecharFicha = () => $('fichaCasa').classList.add('hidden');
+  // Aviso curto: mostra a mensagem nova da jogada e some sozinho
+  let avisoVisto = '', avisoTimer = null;
+  function mostrarAviso(texto) {
+    if (texto === avisoVisto) return;
+    avisoVisto = texto; clearTimeout(avisoTimer);
+    $('message').textContent = texto || '';
+    if (texto) avisoTimer = setTimeout(() => { $('message').textContent = ''; }, 4000);
+  }
+  // Gavetas: uma aberta por vez
+  const GAVETAS = ['gavetaImoveis', 'gavetaCartas', 'gavetaNegociar', 'gavetaHistorico', 'gavetaMenu'];
+  function abrirGaveta(id) {
+    const ja = !$(id).classList.contains('hidden');
+    fecharGavetas();
+    if (ja) return;
+    $(id).classList.remove('hidden'); $('fundoGaveta').classList.remove('hidden');
+    document.querySelectorAll('[data-gaveta="' + id + '"]').forEach(b => b.setAttribute('aria-expanded', 'true'));
+    const t = $(id).querySelector('.gaveta-titulo'); if (t) t.focus({ preventScroll: true });
+  }
+  function fecharGavetas() {
+    GAVETAS.forEach(g => $(g).classList.add('hidden'));
+    $('fundoGaveta').classList.add('hidden');
+    document.querySelectorAll('[data-gaveta]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  }
+
   // ---------- Saldos, pagamentos e últimas jogadas (Gameplay V2 · Etapa 3) ----------
   // Tudo aqui só olha a diferença entre o estado anterior e o novo: vale igual no anfitrião e nos convidados,
   // em todos os modos, e não muda nenhuma regra.
@@ -263,21 +343,32 @@
   let ultimas = {};                 // jogador -> {casa, feitos: [...], nova}
   let pagamentoVisto = '';
 
+  // Dinheiro nos cartões dos jogadores: no celular em pé o cartão é estreito, então abrevia
+  // (R$ 1,55 mi / R$ 950 mil). O valor completo fica no title do cartão e na gaveta de imóveis.
+  const celularEmPe = matchMedia('(max-width:700px) and (orientation:portrait)');
+  const fmtCartao = v => {
+    if (!celularEmPe.matches) return fmt(v);
+    const a = Math.abs(v), sinal = v < 0 ? '-' : '';
+    if (a >= 1000) return sinal + 'R$ ' + (Math.floor(a / 10) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi';
+    return sinal + 'R$ ' + Math.round(a).toLocaleString('pt-BR') + ' mil';
+  };
+  celularEmPe.addEventListener('change', () => { if (S && cartoes.length) atualizarJogadores(); });
+
   // Saldo contado aos poucos (em degraus) até o valor novo; com movimento reduzido, vai direto
   function contarSaldo(j, de, para) {
     const c = cartoes[j]; if (!c) return;
     pararSaldo(j);
     const dif = para - de, sentido = dif > 0 ? 'sobe' : 'desce';
-    const delta = el('span', (dif > 0 ? '+' : '−') + fmt(Math.abs(dif)), 'saldo-delta'); delta.dataset.sentido = sentido;
+    const delta = el('span', (dif > 0 ? '+' : '−') + fmtCartao(Math.abs(dif)), 'saldo-delta'); delta.dataset.sentido = sentido;
     c.e.dataset.saldo = sentido; c.saldo.after(delta);
-    const fim = () => { c.saldo.textContent = fmt(S.players[j].dead ? 0 : S.players[j].cash); };
+    const fim = () => { c.saldo.textContent = fmtCartao(S.players[j].dead ? 0 : S.players[j].cash); };
     if (reduzido()) { fim(); saldos[j] = { t: setTimeout(() => pararSaldo(j), 1800), delta, v: para }; return; }
     const degraus = Math.min(12, Math.max(4, Math.round(Math.abs(dif) / 25))), ms = 650;
     let k = 0;
     const passo = () => {
       k++;
       const v = k >= degraus ? para : Math.round((de + dif * k / degraus) / 10) * 10;
-      c.saldo.textContent = fmt(v); saldos[j].v = v;
+      c.saldo.textContent = fmtCartao(v); saldos[j].v = v;
       if (k < degraus) saldos[j].t = setTimeout(passo, ms / degraus);
       else { fim(); saldos[j].t = setTimeout(() => pararSaldo(j), 1200); }
     };
@@ -286,7 +377,7 @@
   function pararSaldo(j) {
     const a = saldos[j]; if (!a) return;
     clearTimeout(a.t); a.delta.remove(); delete saldos[j];
-    const c = cartoes[j]; if (c) { delete c.e.dataset.saldo; if (S.players[j]) c.saldo.textContent = S.players[j].dead ? 'Faliu' : fmt(S.players[j].cash); }
+    const c = cartoes[j]; if (c) { delete c.e.dataset.saldo; if (S.players[j]) c.saldo.textContent = S.players[j].dead ? 'Faliu' : fmtCartao(S.players[j].cash); }
   }
 
   // Moeda voando de um ponto a outro da tela (jogador ↔ jogador, ou jogador ↔ banco/casa do tabuleiro)
@@ -512,7 +603,7 @@
       if (SIMBOLO[i]) t.append(el('span', SIMBOLO[i], 'symbol'));
       const peoes = el('div', undefined, 'tokens'); t.append(peoes);
       t.title = nome + (PROPS[i] ? ' — ' + fmt(PROPS[i].price) : '');
-      t.onclick = () => { selecionado = i; atualizarDetalhe(); atualizarGestao(); };
+      t.onclick = () => abrirFicha(i);
       b.append(t);
       casas.push({ el: t, preco, peoes });
     });
@@ -564,20 +655,24 @@
     $('round').textContent = 'Rodada ' + Math.min(S.round, S.limit) + '/' + S.limit + (sala ? ' • Sala ' + sala.codigo + (souConvidado() && !sala.conectado ? ' • 📴 reconectando…' : '') : '');
     atualizarJogadores();
     atualizarGuia();
-    $('message').textContent = S.message;
+    mostrarAviso(S.message);
     $('log').replaceChildren(...S.log.slice(0, 30).map(t => el('p', t)));
     atualizarBotoes();
     atualizarCompra();
     atualizarObra();
     atualizarResumo();
     atualizarDivida();
+    atualizarProposta();
     atualizarLeilao();
-    $('decisao').classList.toggle('hidden', ['purchase', 'obra', 'divida', 'resumoCasa', 'auction'].every(id => $(id).classList.contains('hidden')));
+    $('decisao').classList.toggle('hidden', ['purchase', 'obra', 'divida', 'resumoCasa', 'auction', 'offer'].every(id => $(id).classList.contains('hidden')));
+    posicionarJanela();
+    organizarMesa();
+    const cartas = S.players[EU].hand.length;
+    $('contCartas').textContent = cartas ? '(' + cartas + ')' : '';
     if (!animando) observarMudancas();
     armarRelogio();
     marcarObrasNovas();
     atualizarFaixa();
-    atualizarProposta();
     atualizarDetalhe();
     $('event').textContent = S.event ? 'Evento: ' + S.event.name + ' · aluguel x' + S.event.factor + ' em ' + R.doGrupo(S.event.group).map(k => NOMES[k]).join(', ') + ' (casas piscando)' : '';
 
@@ -607,11 +702,12 @@
       const c = cartoes[j];
       c.e.classList.toggle('active', j === S.turn); c.e.classList.toggle('faliu', p.dead);
       c.nome.textContent = p.name + (j === EU ? ' (você)' : '');
-      c.pat.textContent = 'Patrimônio: ' + fmt(R.patrimonio(S, j));
+      c.pat.textContent = 'Patrimônio: ' + fmtCartao(R.patrimonio(S, j));
+      c.e.title = p.name + ': ' + (p.dead ? 'faliu' : fmt(p.cash) + ' em dinheiro, patrimônio ' + fmt(R.patrimonio(S, j)));
       const tags = [sala && !p.isBot && !online(j) && '📴 desconectado', p.preso && '🚓 preso', p.shield && '🛡️ proteção', p.boost && '⚡ aluguel x2', p.discount && '🏷️ desconto', p.skip && '⏸️ perde turno'].filter(Boolean).join(' ');
       c.tags.textContent = tags; c.tags.hidden = !tags;
       if (p.dead) { pararSaldo(j); c.saldo.textContent = 'Faliu'; }
-      else if (!saldos[j]) c.saldo.textContent = fmt(p.cash);
+      else if (!saldos[j]) c.saldo.textContent = fmtCartao(p.cash);
       const u = ultimas[j];
       c.ultima.hidden = !u || j === EU;
       if (u && j !== EU) { c.ultima.textContent = 'Última: ' + NOMES[u.casa] + (u.feitos.length ? ' · ' + u.feitos.join(', ') : ''); c.ultima.dataset.nova = u.nova ? 'true' : 'false'; }
@@ -646,11 +742,7 @@
     else rotulo = quem === EU ? 'Sua vez' : 'Vez de ' + S.players[quem].name;
     faixa.style.setProperty('--cor-vez', CORES_JOG[quem]);
     faixa.dataset.jogador = quem; faixa.classList.toggle('minha-vez', quem === EU && S.phase !== 'over');
-    // Estilo provisório só para funcionar (o GPT estiliza .faixa-jogada, .vez-cor, .vez-nome e .destino)
-    if (!faixa.style.display) {
-      Object.assign(faixa.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px', margin: '6px 2px' });
-      Object.assign($('vezCor').style, { width: '14px', height: '14px', borderRadius: '50%', border: '2px solid #fff', flex: 'none' });
-    }
+    // Visual da faixa: .faixa-jogada, .vez-cor, .vez-nome e .destino no CSS do GPT (provisório no index.html)
     $('vezCor').style.background = CORES_JOG[quem];
     $('vezNome').textContent = rotulo;
 
@@ -681,9 +773,13 @@
     fim.classList.toggle('hidden', !(minhaVez && S.phase === 'end'));
     fim.classList.toggle('primary', S.phase === 'end');
     fim.textContent = S.extra && !me.preso ? 'Jogar novamente' : 'Encerrar turno';
-    // Barra de ações vazia some (no celular ela fica presa embaixo e cobriria o tabuleiro)
-    const barra = roll.parentElement;
-    barra.classList.toggle('hidden', [roll, fianca, fim].every(b => b.classList.contains('hidden')));
+    // Sem botão para apertar, a barra mostra um aviso no lugar e mantém a altura
+    // (se ela encolhesse, o tabuleiro mudaria de tamanho a cada jogada)
+    const vazia = [roll, fianca, fim].every(b => b.classList.contains('hidden')), espera = $('esperaVez');
+    espera.classList.toggle('hidden', !vazia);
+    if (vazia) espera.textContent = S.phase === 'over' ? 'Fim de jogo'
+      : ator === EU ? (animando || esperando ? 'Aguarde…' : 'Decida na janela do mapa')
+      : S.players[ator] ? 'Vez de ' + S.players[ator].name : 'Aguarde…';
   }
 
   // ---------- Painel de decisão (abaixo do tabuleiro) ----------
@@ -1124,6 +1220,7 @@
     mostrarTela('game');
     criarTabuleiro(); assinatura = ''; niveisAntes = null; selecionado = S.players[EU].pos || 1;
     visto = null; ultimas = {}; cartoes = []; relogio = null; Object.keys(saldos).forEach(pararSaldo);
+    fecharGavetas(); fecharFicha(); avisoVisto = '';
     depois();
     if (quer3d()) ligar3d();
   }
@@ -1139,6 +1236,12 @@
 
   $('start').onclick = comecar;
   $('pagarDivida').onclick = () => minha('pagarDivida');
+  document.querySelectorAll('[data-gaveta]').forEach(b => { b.onclick = () => abrirGaveta(b.dataset.gaveta); });
+  document.querySelectorAll('.gaveta-fechar').forEach(b => { b.onclick = fecharGavetas; });
+  $('fundoGaveta').onclick = fecharGavetas;
+  $('fecharFicha').onclick = fecharFicha;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { fecharGavetas(); fecharFicha(); } });
+  addEventListener('resize', () => { if (S && !$('game').classList.contains('hidden')) { organizarMesa(); posicionarJanela(); } });
 
   // ---------- Ajustes de teste (Turbo) ----------
   // Painel escondido para balancear o Turbo jogando: abra o jogo com ?ajustes no endereço.

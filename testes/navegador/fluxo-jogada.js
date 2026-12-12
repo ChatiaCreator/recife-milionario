@@ -26,7 +26,7 @@ const botoesSobreTabuleiro = page => page.evaluate(() => {
   return [...document.querySelectorAll('button')].filter(b => {
     if (!b.offsetParent) return false;
     const r = b.getBoundingClientRect();
-    return r.width && r.bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right && !document.querySelector('.board-wrap').contains(b);
+    return r.width && r.bottom > t.top && r.top < t.bottom && r.right > t.left && r.left < t.right && !document.querySelector('.board-wrap').contains(b) && !b.closest('#janelaDecisao, #fichaCasa');
   }).map(b => b.id || b.textContent);
 });
 const faixa = page => page.evaluate(() => {
@@ -79,13 +79,18 @@ const fimAnimacao = page => page.waitForFunction(() => !['movendo', 'rolando'].i
     await fimAnimacao(page); await page.waitForTimeout(300);
     f = await faixa(page);
     ok(f.estado === 'chegou' && f.texto === 'Parou em Jordão', 'chegada: "' + f.texto + '"');
-    const d = await page.evaluate(() => ({ painel: !document.getElementById('decisao').classList.contains('hidden'), casa: (document.querySelector('#purchaseInfo .decisao-casa') || {}).textContent, buy: !document.getElementById('buy').disabled, leiloar: !document.getElementById('leiloar').disabled, barra: !document.querySelector('.actions').classList.contains('hidden') }));
+    const d = await page.evaluate(() => ({ painel: !document.getElementById('decisao').classList.contains('hidden'), casa: (document.querySelector('#purchaseInfo .decisao-casa') || {}).textContent, buy: !document.getElementById('buy').disabled, leiloar: !document.getElementById('leiloar').disabled, barra: ['roll', 'payJail', 'end'].some(id => !document.getElementById(id).classList.contains('hidden')) }));
     ok(d.painel && d.casa === 'Jordão' && d.buy && d.leiloar, 'painel de decisão com a casa e Comprar/Leiloar habilitados');
     const sobre = await botoesSobreTabuleiro(page);
-    ok(!sobre.length, 'nenhum botão por cima do tabuleiro na decisão' + (sobre.length ? ': ' + sobre : ''));
-    ok(!d.barra, 'barra de ações escondida durante a decisão');
-    const ordem = await page.evaluate(() => document.getElementById('decisao').getBoundingClientRect().top >= document.querySelector('.board-wrap').getBoundingClientRect().bottom - 1);
-    ok(ordem, 'painel fica abaixo do tabuleiro, fora das casas');
+    ok(!sobre.length, 'nenhum botão solto por cima do tabuleiro na decisão (só os da janela de decisão)' + (sobre.length ? ': ' + sobre : ''));
+    ok(!d.barra, 'sem botões de ação na barra durante a decisão (só o aviso)');
+    // MAP EXPERIENCE: a janela de decisão fica sobre o mapa, mas longe da casa onde o peão parou
+    const livre = await page.evaluate(() => {
+      const j = document.getElementById('janelaDecisao').getBoundingClientRect();
+      const [x, y] = window.__jogo.vista3d().casaNaTela(window.__jogo.estado().players[0].pos);
+      return !(x >= j.left && x <= j.right && y >= j.top && y <= j.bottom);
+    });
+    ok(livre, 'janela de decisão não cobre a casa onde o peão parou');
     await page.screenshot({ path: OUT + '1-decisao-3d.png' });
     // Troca 2D/3D no meio da decisão
     await page.click('#visao3d'); await page.waitForTimeout(400);
