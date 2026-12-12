@@ -118,7 +118,8 @@ const fimAnimacao = page => page.waitForFunction(() => !['movendo', 'rolando'].i
     f = await faixa(page);
     const s3 = await page.evaluate(() => ({ pos: window.__jogo.estado().players[0].pos, preso: window.__jogo.estado().players[0].preso, peao3d: window.__jogo.vista3d().casasDosPeoes()[0] }));
     ok(s3.pos === 10 && s3.preso && s3.peao3d === 10, '3ª dupla: Ana presa na Delegacia (3D também)');
-    ok(obs.every(o => o.trilha === 0 && o.alvo.length === 0 && o.estado !== 'movendo'), '3ª dupla: nenhuma trilha nem destino falso durante a animação (' + obs.length + ' amostras)');
+    // Gameplay V2: o peão é levado direto à Delegacia (sem andar a soma dos dados); o único destino mostrado é a Delegacia
+    ok(obs.every(o => o.trilha === 0 && o.alvo.every(i => i === 10) && (o.estado !== 'movendo' || o.texto === '→ Delegacia')), '3ª dupla: nenhuma trilha nem destino falso durante a animação (' + obs.length + ' amostras)');
     ok(f.estado === 'preso' && f.texto === 'Foi para a Delegacia', '3ª dupla: faixa "' + f.texto + '"');
     await page.screenshot({ path: OUT + '2-terceira-dupla.png' });
     await ctx.close();

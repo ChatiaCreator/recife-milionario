@@ -44,7 +44,11 @@ async function foto(page) { return (await page.locator('#board3d').screenshot())
       peoes.forEach((c, j) => { s.players[j].pos = c; s.players[j].preso = false; });
       window.__jogo.redesenhar();
     }, [NIVEIS, PEOES, comPredios]);
-    const esperarPeoes = () => page.waitForFunction(p => JSON.stringify(window.__jogo.vista3d().casasDosPeoes()) === JSON.stringify(p), PEOES, { timeout: 20000 });
+    // peões no lugar e câmera parada na visão geral (a câmera dinâmica pode estar terminando um movimento)
+    const esperarPeoes = () => page.waitForFunction(p => {
+      const v = window.__jogo.vista3d(), c = v.camera();
+      return JSON.stringify(v.casasDosPeoes()) === JSON.stringify(p) && c.modo === 'geral' && Math.abs(c.distancia - c.distanciaGeral) < 0.01;
+    }, PEOES, { timeout: 20000 });
 
     // Rola até o fim da página: no celular a barra "Jogar dados" é grudenta (sticky) e cobre a fileira de baixo até rolar
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -52,7 +56,7 @@ async function foto(page) { return (await page.locator('#board3d').screenshot())
     ok(!barraCobre, 'com a página rolada até o fim, a barra de ações não cobre o tabuleiro');
     await montar(false); await esperarPeoes(); await page.waitForTimeout(2500);
     const semPredios = await foto(page);
-    await montar(true); await page.waitForTimeout(800);
+    await montar(true); await esperarPeoes(); await page.waitForTimeout(800);
     const comPredios = await foto(page);
     if (process.env.FOTOS) { const fs = require('fs'); fs.writeFileSync(OUT + rotulo.replace(/\W+/g, '-') + '-A.png', Buffer.from(semPredios, 'base64')); fs.writeFileSync(OUT + rotulo.replace(/\W+/g, '-') + '-B.png', Buffer.from(comPredios, 'base64')); }
     await page.screenshot({ path: OUT + rotulo.replace(/\W+/g, '-') + '.png' });
