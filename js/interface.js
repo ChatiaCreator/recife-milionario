@@ -13,7 +13,7 @@
   const VERSAO = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '';
   // Página antiga guardada no celular (cache) com código novo: faltam peças da página e o jogo travaria.
   // Recarrega uma vez para buscar a página nova.
-  if (['decisao', 'faixaJogada', 'leiloar', 'purchaseInfo', 'obra', 'resumoCasa'].some(id => !document.getElementById(id))) {
+  if (['decisao', 'faixaJogada', 'leiloar', 'purchaseInfo', 'obra', 'resumoCasa', 'relogio', 'divida', 'efeitos'].some(id => !document.getElementById(id))) {
     let tentou = false;
     try { tentou = sessionStorage.getItem('recife-recarregou') === '1'; sessionStorage.setItem('recife-recarregou', '1'); } catch (e) { }
     if (!tentou) { location.reload(); return; }
@@ -65,6 +65,8 @@
       dados: dadosTemp || S.dice, rolando: dadosRolando, destino, passoMs: rapido() ? 45 : passoMs,
       voando: levando && passoAtual ? passoAtual.jogador : null, vooMs: rapido() ? 200 : VOO_MS,
       camera: focoCamera(),
+      // última casa de cada adversário desde a sua última jogada (anel no chão, na cor do jogador)
+      marcas: Object.entries(ultimas).filter(([j, u]) => u.nova && +j !== EU).map(([j, u]) => ({ casa: u.casa, jogador: +j })),
     };
   }
   function desenhar3d() { if (vista3d && S) vista3d.desenhar(info3d()); }
@@ -163,6 +165,7 @@
 
   // Ação segura caso um bot proponha algo inválido (evita travar a partida)
   function acaoReserva(id) {
+    if (S.divida) return { type: 'pagarDivida', player: id };
     if (S.offer) return { type: 'respond', player: id, accept: false };
     if (S.auction) return { type: 'fold', player: id };
     if (S.phase === 'buy') return { type: 'auction', player: id };
@@ -250,6 +253,213 @@
       setTimeout(desenhar3d, SEGURA_CHEGADA + 30);   // a câmera solta a casa de chegada e volta à visão geral
       if (pendente) { const p = pendente; pendente = null; receberEstado(p); }
     }
+  }
+
+  // ---------- Saldos, pagamentos e últimas jogadas (Gameplay V2 · Etapa 3) ----------
+  // Tudo aqui só olha a diferença entre o estado anterior e o novo: vale igual no anfitrião e nos convidados,
+  // em todos os modos, e não muda nenhuma regra.
+  let visto = null;                 // último estado já comparado
+  const saldos = {};                // jogador -> animação do saldo em andamento
+  let ultimas = {};                 // jogador -> {casa, feitos: [...], nova}
+  let pagamentoVisto = '';
+
+  // Saldo contado aos poucos (em degraus) até o valor novo; com movimento reduzido, vai direto
+  function contarSaldo(j, de, para) {
+    const c = cartoes[j]; if (!c) return;
+    pararSaldo(j);
+    const dif = para - de, sentido = dif > 0 ? 'sobe' : 'desce';
+    const delta = el('span', (dif > 0 ? '+' : '−') + fmt(Math.abs(dif)), 'saldo-delta'); delta.dataset.sentido = sentido;
+    c.e.dataset.saldo = sentido; c.saldo.after(delta);
+    const fim = () => { c.saldo.textContent = fmt(S.players[j].dead ? 0 : S.players[j].cash); };
+    if (reduzido()) { fim(); saldos[j] = { t: setTimeout(() => pararSaldo(j), 1800), delta, v: para }; return; }
+    const degraus = Math.min(12, Math.max(4, Math.round(Math.abs(dif) / 25))), ms = 650;
+    let k = 0;
+    const passo = () => {
+      k++;
+      const v = k >= degraus ? para : Math.round((de + dif * k / degraus) / 10) * 10;
+      c.saldo.textContent = fmt(v); saldos[j].v = v;
+      if (k < degraus) saldos[j].t = setTimeout(passo, ms / degraus);
+      else { fim(); saldos[j].t = setTimeout(() => pararSaldo(j), 1200); }
+    };
+    saldos[j] = { t: setTimeout(passo, ms / degraus), delta, v: de };
+  }
+  function pararSaldo(j) {
+    const a = saldos[j]; if (!a) return;
+    clearTimeout(a.t); a.delta.remove(); delete saldos[j];
+    const c = cartoes[j]; if (c) { delete c.e.dataset.saldo; if (S.players[j]) c.saldo.textContent = S.players[j].dead ? 'Faliu' : fmt(S.players[j].cash); }
+  }
+
+  // Moeda voando de um ponto a outro da tela (jogador ↔ jogador, ou jogador ↔ banco/casa do tabuleiro)
+  function centroDe(alvo) {
+    let r = null;
+    if (alvo && alvo.jogador !== undefined && cartoes[alvo.jogador]) r = cartoes[alvo.jogador].e.getBoundingClientRect();
+    else if (alvo && alvo.casa !== undefined) {
+      if (vista3d && vista3d.casaNaTela) { const [x, y] = vista3d.casaNaTela(alvo.casa); if (Number.isFinite(x)) return { x, y }; }
+      if (casas[alvo.casa] && casas[alvo.casa].el.offsetParent) r = casas[alvo.casa].el.getBoundingClientRect();
+    }
+    if (!r || !r.width) r = document.querySelector('.board-wrap').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  function moeda(de, para, valor, tipo) {
+    if (reduzido() || !valor) return;
+    const a = centroDe(de), b = centroDe(para);
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 8) return;
+    const m = el('div', undefined, 'moeda-voando'); m.dataset.tipo = tipo;
+    m.append(el('span', '🪙', 'moeda-icone'), el('span', fmt(valor), 'moeda-valor'));
+    $('efeitos').append(m);
+    const meio = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 40 };
+    const anim = m.animate([
+      { transform: `translate(${a.x}px,${a.y}px) translate(-50%,-50%) scale(.7)`, opacity: 0 },
+      { transform: `translate(${a.x}px,${a.y}px) translate(-50%,-50%) scale(1)`, opacity: 1, offset: 0.12 },
+      { transform: `translate(${meio.x}px,${meio.y}px) translate(-50%,-50%) scale(1.1)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(${b.x}px,${b.y}px) translate(-50%,-50%) scale(.8)`, opacity: 0 }
+    ], { duration: 900, easing: 'ease-in-out' });
+    anim.onfinish = anim.oncancel = () => m.remove();
+  }
+
+  function observarMudancas() {
+    const antes = visto; visto = S;
+    if (!antes || antes === S || antes.players.length !== S.players.length) { if (!antes) { ultimas = {}; pagamentoVisto = ''; } return; }
+    // 1) Saldos que mudaram
+    S.players.forEach((p, j) => { const a = antes.players[j].cash; if (a !== p.cash && !p.dead) contarSaldo(j, saldos[j] ? saldos[j].v : a, p.cash); });
+    // 2) Moedas: pagamento na casa, compra, leilão e obra
+    const pg = S.pagamento, chave = pg ? [S.round, S.turn, S.n].join(':') : '';
+    const novoPg = pg && JSON.stringify(pg) !== JSON.stringify(antes.pagamento);
+    if (novoPg && chave !== pagamentoVisto) {
+      pagamentoVisto = chave;
+      if (pg.tipo === 'aluguel') moeda({ jogador: pg.de }, { jogador: pg.para }, pg.valor, 'aluguel');
+      else if (pg.tipo === 'sorte') moeda({ casa: pg.casa }, { jogador: pg.para }, pg.valor, 'sorte');
+      else moeda({ jogador: pg.de }, { casa: pg.casa }, pg.valor, pg.tipo);
+    }
+    const feitos = [];
+    for (let i = 0; i < 40; i++) {
+      const dono = S.owners[i];
+      if (dono !== undefined && antes.owners[i] !== dono) {
+        const pagou = antes.players[dono].cash - S.players[dono].cash;
+        if (pagou > 0 && antes.players.some((q, k) => k !== dono && q.cash < S.players[k].cash) === false) moeda({ jogador: dono }, { casa: i }, pagou, antes.auction ? 'leilao' : 'compra');
+        feitos.push({ j: dono, t: (antes.auction ? 'arrematou ' : 'comprou ') + NOMES[i] });
+      }
+      if ((S.levels[i] || 0) > (antes.levels[i] || 0) && dono !== undefined) {
+        moeda({ jogador: dono }, { casa: i }, PROPS[i].cost, 'obra');
+        feitos.push({ j: dono, t: 'construiu ' + ESTAGIOS[S.levels[i]] });
+      }
+      if (S.mortgages[i] && !antes.mortgages[i] && dono !== undefined) feitos.push({ j: dono, t: 'hipotecou ' + NOMES[i] });
+    }
+    if (novoPg && pg.tipo === 'aluguel') feitos.push({ j: pg.de, t: 'pagou ' + fmt(pg.valor) + ' de aluguel' });
+    else if (novoPg && pg.tipo === 'sorte') feitos.push({ j: pg.para, t: 'ganhou ' + fmt(pg.valor) });
+    else if (novoPg) feitos.push({ j: pg.de, t: 'pagou ' + fmt(pg.valor) });
+    // 3) Última jogada de cada um: onde parou e o que fez
+    const quem = S.turn, p = S.players[quem];
+    if (S.ultimaAcao === 'roll' && S.n !== antes.n) {
+      ultimas[quem] = { casa: p.pos, feitos: [], nova: true };
+      if (quem === EU) Object.values(ultimas).forEach(u => { u.nova = false; });   // você jogou: as marcas dos outros já foram vistas
+      ultimas[quem].nova = quem !== EU;
+    }
+    feitos.forEach(f => { const u = ultimas[f.j]; if (u && !u.feitos.includes(f.t)) u.feitos.push(f.t); });
+    atualizarJogadores(); marcarUltimas(); desenhar3d();
+  }
+  // Casas onde os adversários pararam desde a sua última jogada (.ultima-jogada, data-jogadores, --cor-jogador)
+  function marcarUltimas() {
+    const por = {};
+    Object.entries(ultimas).forEach(([j, u]) => { if (u.nova && +j !== EU) (por[u.casa] = por[u.casa] || []).push(+j); });
+    casas.forEach((c, i) => {
+      const js = por[i];
+      c.el.classList.toggle('ultima-jogada', !!js);
+      if (js) { c.el.dataset.jogadores = js.join(' '); c.el.style.setProperty('--cor-jogador', CORES_JOG[js[js.length - 1]]); }
+      else { delete c.el.dataset.jogadores; c.el.style.removeProperty('--cor-jogador'); }
+    });
+  }
+
+  // ---------- Faltou dinheiro (Turbo) ----------
+  function atualizarDivida() {
+    const box = $('divida'), d = S.divida;
+    const mostrar = !animando && !!d && d.jogador === EU && R.quemJoga(S) === EU;
+    box.classList.toggle('hidden', !mostrar);
+    if (!mostrar) return;
+    const me = S.players[EU], falta = Math.max(0, d.valor - me.cash);
+    const motivo = d.pagamento.tipo === 'aluguel' ? 'Aluguel para ' + S.players[d.credor].name + ' em ' + NOMES[d.pagamento.casa]
+      : d.pagamento.tipo === 'taxa' ? 'Taxa (' + NOMES[d.pagamento.casa] + ')' : d.pagamento.nome || 'Pagamento';
+    $('dividaInfo').replaceChildren(el('strong', 'Faltou dinheiro', 'decisao-casa'), el('p', motivo + ': ' + fmt(d.valor), 'divida-motivo'),
+      el('p', 'Seu saldo: ' + fmt(me.cash) + (falta ? ' · faltam ' + fmt(falta) : ' · já dá para pagar'), 'divida-falta'));
+    const ops = $('dividaOpcoes'); ops.replaceChildren();
+    if (falta) R.IDS.filter(k => S.owners[k] === EU).forEach(k => {
+      if (R.podeVender(S, k, EU)) { const b = botao('Vender obra em ' + NOMES[k] + ' (+' + fmt(PROPS[k].cost / 2) + ')', () => minha('sell', { tile: k }), true, 'divida-opcao'); b.dataset.acao = 'vender'; b.dataset.casa = k; ops.append(b); }
+      else if (R.podeHipotecar(S, k, EU)) { const b = botao('Hipotecar ' + NOMES[k] + ' (+' + fmt(PROPS[k].price / 2) + ')', () => minha('mortgage', { tile: k }), true, 'divida-opcao'); b.dataset.acao = 'hipotecar'; b.dataset.casa = k; ops.append(b); }
+    });
+    $('pagarDivida').textContent = falta ? 'Pagar ' + fmt(d.valor) + ' (o banco vende o que faltar)' : 'Pagar ' + fmt(d.valor);
+    $('dividaStatus').textContent = falta ? 'Escolha o que hipotecar ou vender. Se o tempo acabar, o banco escolhe por você.' : '';
+  }
+
+  // ---------- Cronômetro do Turbo (Gameplay V2 · Etapa 3) ----------
+  // Quem roda as regras (anfitrião, ou este aparelho contra bots) conta o tempo e faz a ação segura quando zera.
+  // Convidados só mostram o tempo que o anfitrião mandou. Bots jogam sozinhos, sem cronômetro.
+  const PRAZOS = { jogar: 20000, comprar: 20000, lance: 12000, proposta: 20000, pagar: 20000, decidir: 20000, encerrar: 1500 };
+  const ROTULO_RELOGIO = { jogar: 'Jogar', comprar: 'Comprar?', lance: 'Lance', proposta: 'Responder', pagar: 'Pagar', decidir: 'Decidir', encerrar: 'Encerrando' };
+  let relogio = null, relogioTimer = null, relogioTique = null;
+
+  // Ainda há o que decidir no fim da jogada? (no Turbo: construir no imóvel onde parou)
+  function temDecisao(quem) {
+    if (S.players[quem].dead || S.extra) return false;
+    return S.obra !== null && S.obra !== undefined && !R.motivoSemObra(S, S.obra, quem);
+  }
+  function faseDoRelogio() {
+    if (!S || S.mode !== 'turbo' || S.phase === 'over' || animando) return null;
+    const quem = R.quemJoga(S);
+    if (quem === null || quem === undefined || S.players[quem].isBot) return null;
+    const fase = S.offer ? 'proposta' : S.auction ? 'lance' : S.divida ? 'pagar' : S.phase === 'roll' ? 'jogar' : S.phase === 'buy' ? 'comprar' : S.phase === 'end' ? (temDecisao(quem) ? 'decidir' : 'encerrar') : null;
+    if (!fase) return null;
+    const chave = [S.round, S.turn, S.doubles, fase, quem, S.auction ? S.auction.bid + '/' + S.auction.winner : '', S.offer ? S.n : '', fase === 'decidir' ? S.obra : ''].join(':');
+    return { fase, quem, chave };
+  }
+  function armarRelogio() {
+    if (souConvidado()) { mostrarRelogio(); return; }
+    clearTimeout(relogioTimer);
+    const f = faseDoRelogio();
+    if (!f) { if (relogio) { relogio = null; enviarRelogio(); } mostrarRelogio(); return; }
+    if (!relogio || relogio.chave !== f.chave) {
+      // fim automático: um pouco mais de tempo quando houve pagamento, para ler o resumo
+      const total = f.fase === 'encerrar' && S.pagamento ? 2500 : PRAZOS[f.fase];
+      relogio = { chave: f.chave, fase: f.fase, quem: f.quem, total, ate: Date.now() + total };
+      enviarRelogio();
+    }
+    relogioTimer = setTimeout(estourou, Math.max(0, relogio.ate - Date.now()));
+    mostrarRelogio();
+  }
+  function estourou() {
+    const f = faseDoRelogio();
+    if (!relogio || !f || f.chave !== relogio.chave) { armarRelogio(); return; }
+    if (Date.now() < relogio.ate - 30) { armarRelogio(); return; }
+    const q = relogio.quem, a = f.fase === 'jogar' ? { type: 'roll', player: q } : f.fase === 'comprar' ? { type: 'auction', player: q }
+      : f.fase === 'lance' ? { type: 'fold', player: q } : f.fase === 'proposta' ? { type: 'respond', player: q, accept: false }
+      : f.fase === 'pagar' ? { type: 'pagarDivida', player: q } : { type: 'endTurn', player: q };
+    relogio = null;
+    if (!enviar(a)) enviar(acaoReserva(q));
+  }
+  function enviarRelogio() {
+    if (!souAnfitriao()) return;
+    const m = relogio ? { t: 'relogio', chave: relogio.chave, fase: relogio.fase, quem: relogio.quem, total: relogio.total, restante: Math.max(0, relogio.ate - Date.now()) } : { t: 'relogio', nada: true };
+    sala.conns.forEach(c => { if (c) conexao.enviar(c, m); });
+  }
+  function receberRelogio(m) {
+    relogio = m.nada ? null : { chave: m.chave, fase: m.fase, quem: m.quem, total: m.total, ate: Date.now() + m.restante };
+    mostrarRelogio();
+  }
+  function mostrarRelogio() {
+    const box = $('relogio'); if (!box) return;
+    const ver = !!relogio && !!S && S.phase !== 'over' && !animando;
+    box.classList.toggle('hidden', !ver);
+    clearInterval(relogioTique);
+    if (!ver) return;
+    const pintar = () => {
+      if (!relogio) { box.classList.add('hidden'); clearInterval(relogioTique); return; }
+      const resta = Math.max(0, relogio.ate - Date.now()), seg = Math.ceil(resta / 1000), meu = relogio.quem === EU;
+      box.dataset.fase = relogio.fase; box.dataset.meu = meu ? 'true' : 'false';
+      box.dataset.urgente = relogio.fase !== 'encerrar' && resta <= 5000 ? 'true' : 'false';
+      box.style.setProperty('--resta', (resta / relogio.total).toFixed(3));
+      $('relogioTexto').textContent = relogio.fase === 'encerrar' ? 'Encerrando…' : (meu ? ROTULO_RELOGIO[relogio.fase] : S.players[relogio.quem].name) + ' · ' + seg + ' s';
+      $('relogioBarra').style.transform = 'scaleX(' + (resta / relogio.total).toFixed(3) + ')';
+    };
+    pintar(); relogioTique = setInterval(pintar, 200);
   }
 
   // ---------- Salvar / continuar ----------
@@ -360,8 +570,11 @@
     atualizarCompra();
     atualizarObra();
     atualizarResumo();
+    atualizarDivida();
     atualizarLeilao();
-    $('decisao').classList.toggle('hidden', ['purchase', 'obra', 'resumoCasa', 'auction'].every(id => $(id).classList.contains('hidden')));
+    $('decisao').classList.toggle('hidden', ['purchase', 'obra', 'divida', 'resumoCasa', 'auction'].every(id => $(id).classList.contains('hidden')));
+    if (!animando) observarMudancas();
+    armarRelogio();
     marcarObrasNovas();
     atualizarFaixa();
     atualizarProposta();
@@ -375,16 +588,33 @@
     if (nova !== assinatura) { assinatura = nova; atualizarCarteira(); atualizarGestao(); atualizarCartas(); atualizarTroca(); }
   }
 
+  // Cartões dos jogadores: criados uma vez e atualizados no lugar (o saldo anima sem ser recriado)
+  let cartoes = [];
   function atualizarJogadores() {
-    const box = $('players'); box.replaceChildren();
+    const box = $('players');
+    if (cartoes.length !== S.players.length || !box.contains(cartoes[0] && cartoes[0].e)) {
+      box.replaceChildren(); cartoes = [];
+      S.players.forEach((p, j) => {
+        const e = el('div', undefined, 'player'); e.dataset.jogador = j;
+        e.style.borderLeftColor = CORES_JOG[j]; e.style.setProperty('--cor-jogador', CORES_JOG[j]);
+        const av = el('span', String(j + 1), 'avatar'); av.style.background = CORES_JOG[j];
+        const nome = el('b'), saldo = el('div', undefined, 'player-saldo'), pat = el('small'), tags = el('span', undefined, 'tags'), ultima = el('span', undefined, 'player-ultima');
+        e.append(av, nome, saldo, pat, tags, ultima); box.append(e);
+        cartoes.push({ e, nome, saldo, pat, tags, ultima });
+      });
+    }
     S.players.forEach((p, j) => {
-      const e = el('div', undefined, 'player' + (j === S.turn ? ' active' : '') + (p.dead ? ' faliu' : ''));
-      e.style.borderLeftColor = CORES_JOG[j];
-      const av = el('span', String(j + 1), 'avatar'); av.style.background = CORES_JOG[j];
+      const c = cartoes[j];
+      c.e.classList.toggle('active', j === S.turn); c.e.classList.toggle('faliu', p.dead);
+      c.nome.textContent = p.name + (j === EU ? ' (você)' : '');
+      c.pat.textContent = 'Patrimônio: ' + fmt(R.patrimonio(S, j));
       const tags = [sala && !p.isBot && !online(j) && '📴 desconectado', p.preso && '🚓 preso', p.shield && '🛡️ proteção', p.boost && '⚡ aluguel x2', p.discount && '🏷️ desconto', p.skip && '⏸️ perde turno'].filter(Boolean).join(' ');
-      e.append(av, el('b', p.name + (j === EU ? ' (você)' : '')), el('div', p.dead ? 'Faliu' : fmt(p.cash)), el('small', 'Patrimônio: ' + fmt(R.patrimonio(S, j))));
-      if (tags) e.append(el('span', tags, 'tags'));
-      box.append(e);
+      c.tags.textContent = tags; c.tags.hidden = !tags;
+      if (p.dead) { pararSaldo(j); c.saldo.textContent = 'Faliu'; }
+      else if (!saldos[j]) c.saldo.textContent = fmt(p.cash);
+      const u = ultimas[j];
+      c.ultima.hidden = !u || j === EU;
+      if (u && j !== EU) { c.ultima.textContent = 'Última: ' + NOMES[u.casa] + (u.feitos.length ? ' · ' + u.feitos.join(', ') : ''); c.ultima.dataset.nova = u.nova ? 'true' : 'false'; }
     });
   }
 
@@ -693,6 +923,7 @@
   function transmitir(estado) {
     if (!souAnfitriao()) return;
     sala.conns.forEach((c, i) => { if (c) conexao.enviar(c, { t: 'estado', estado, presenca: sala.presenca, lugar: i }); });
+    if (relogio && !animando) enviarRelogio();
   }
   function transmitirLobby() {
     sala.conns.forEach(c => { if (c) conexao.enviar(c, { t: 'lobby', jogadores: sala.lobby.map(j => j.nome) }); });
@@ -814,6 +1045,8 @@
       if (!S) { S = m.estado; abrirJogo(); }
       else receberEstado(m.estado);
       if (m.estado.phase === 'over') { try { localStorage.removeItem(CHAVE_CONVIDADO); } catch (e) { } }
+    } else if (m.t === 'relogio') {
+      receberRelogio(m);
     } else if (m.t === 'erro') {
       esperando = false; avisar(m.msg); if (S) atualizar();
     } else if (m.t === 'recusado') {
@@ -890,6 +1123,7 @@
   function abrirJogo() {
     mostrarTela('game');
     criarTabuleiro(); assinatura = ''; niveisAntes = null; selecionado = S.players[EU].pos || 1;
+    visto = null; ultimas = {}; cartoes = []; relogio = null; Object.keys(saldos).forEach(pararSaldo);
     depois();
     if (quer3d()) ligar3d();
   }
@@ -904,6 +1138,7 @@
   if (codigoUrl.length === 5) { $('codigoSala').value = codigoUrl; $('convite').textContent = '🎉 Você foi convidado para a sala ' + codigoUrl + '! Digite seu nome e toque em Entrar.'; $('convite').classList.remove('hidden'); }
 
   $('start').onclick = comecar;
+  $('pagarDivida').onclick = () => minha('pagarDivida');
 
   // ---------- Ajustes de teste (Turbo) ----------
   // Painel escondido para balancear o Turbo jogando: abra o jogo com ?ajustes no endereço.
@@ -946,7 +1181,8 @@
   $('buy').onclick = () => minha('buy');
   $('leiloar').onclick = () => minha('auction');
   $('construirAqui').onclick = () => minha('build', { tile: +$('construirAqui').dataset.casa });
-  $('pularObra').onclick = () => { obraDispensada = chaveObra(); atualizar(); };
+  // No Turbo, "Agora não" já encerra a jogada (não há mais nada a decidir ali)
+  $('pularObra').onclick = () => { obraDispensada = chaveObra(); if (S.mode === 'turbo' && vezLivre() && S.phase === 'end') minha('endTurn'); else atualizar(); };
   $('end').onclick = () => minha(S.phase === 'buy' ? 'auction' : 'endTurn');
 
   // Usado pelos testes automáticos

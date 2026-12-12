@@ -546,8 +546,27 @@ export async function criar(container, op) {
     return base;
   }
 
+  // Última casa de cada adversário (Etapa 3): anel fino no chão, na cor do jogador; vários na mesma casa ficam um dentro do outro
+  const aneis = new Map();   // "casa:jogador" -> mesh
+  function marcarAneis(info) {
+    const quer = new Set();
+    const porCasa = {};
+    (info.marcas || []).forEach(m => { (porCasa[m.casa] = porCasa[m.casa] || []).push(m.jogador); });
+    Object.entries(porCasa).forEach(([casa, js]) => js.forEach((j, k) => {
+      const chave = casa + ':' + j; quer.add(chave);
+      if (aneis.has(chave)) return;
+      const r = 0.42 - k * 0.05;
+      const anel = new THREE.Mesh(new THREE.RingGeometry(r - 0.035, r, 40), new THREE.MeshBasicMaterial({ color: (info.cores || [])[j] || '#fff', transparent: true, opacity: 0.9, depthWrite: false }));
+      anel.rotation.x = -Math.PI / 2; anel.position.copy(centroCasa(+casa)); anel.position.y = 0.035; anel.renderOrder = 2;
+      anel.userData.marca = { casa: +casa, jogador: j };
+      cena.add(anel); aneis.set(chave, anel);
+    }));
+    for (const [chave, anel] of aneis) if (!quer.has(chave)) { cena.remove(anel); anel.geometry.dispose(); anel.material.dispose(); aneis.delete(chave); }
+  }
+
   function desenhar(info) {
     ultimo = info;
+    marcarAneis(info);
     mirar(info.camera || { modo: 'geral' });
     const ass = JSON.stringify([info.owners, info.mortgages, info.eventoGrupo, info.cores]);
     if (ass !== assinaturaTex) { assinaturaTex = ass; pintarTampo(info); }
@@ -861,6 +880,7 @@ export async function criar(container, op) {
     predios: () => Object.fromEntries(Object.entries(predios).filter(([, p]) => p.peca).map(([i, p]) => [i, { peca: p.peca.userData.nome, nivel: p.nivel, x: p.peca.position.x, z: p.peca.position.z, altura: p.peca.userData.altura, selo: (p.peca.children.find(o => o.userData.selo) || {}).position?.y ?? null }])),
     // Para os testes: ponto do tabuleiro (x, y, z) em pixels da área 3D
     naTela: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
+    marcas: () => [...aneis.values()].map(a => a.userData.marca),
     obrasSubindo: () => [...obrasSubindo].map(p => +((p.children.find(o => !o.userData.lote && !o.userData.selo) || { scale: { y: 1 } }).scale.y.toFixed(3))),
     desempenho: () => ({ triangulos: renderer.info.render.triangles, chamadas: renderer.info.render.calls, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
     destruir() {

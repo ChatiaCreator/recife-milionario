@@ -93,6 +93,7 @@
   function decidir(s, id) {
     if (R.quemJoga(s) !== id) return null;
     const p = s.players[id];
+    if (s.divida) return { type: 'pagarDivida', player: id };   // no lugar de quem caiu: paga como o motor sempre fez
     if (s.offer) return { type: 'respond', player: id, accept: avaliarProposta(s, id) };
     if (s.auction) {
       const prox = R.lanceMinimo(s.auction);
