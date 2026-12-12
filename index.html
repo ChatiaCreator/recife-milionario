@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recife Milionário • V0.5</title>
 <!-- ?v=… muda a cada atualização: o celular nunca mistura a página nova com arquivos antigos guardados (cache) -->
-<link rel="stylesheet" href="css/estilo.css?v=0.9.1">
+<link rel="stylesheet" href="css/estilo.css?v=0.9.2">
 <!-- Complemento do Premium Game Studio (GPT): avatares, cartas, efeitos, vitória, menu e lobby. Vem depois do estilo.css. -->
-<link rel="stylesheet" href="css/premium-studio.css?v=0.9.1">
+<link rel="stylesheet" href="css/premium-studio.css?v=0.9.2">
 <!-- Estilo provisório da Etapa 3, só para funcionar. :where() não pesa nada: qualquer regra do css/estilo.css (GPT) vence. -->
 <style id="estilo-provisorio">
 /* M1: a faixa de jogadores fica numa linha só (com rolagem), sem herdar o flex-wrap antigo de .players no celular. Peso de uma classe: qualquer regra .mapa-jogo do GPT vence. */
@@ -20,6 +20,7 @@
    encolhe e cresce a cada jogada. Linhas longas viram "…". Peso de id porque as regras do GPT usam #game/#faixaJogada:
    o GPT pode mover estas regras para o css/estilo.css e mudar à vontade. */
 #game.mapa-jogo .mesa-jogadores .player>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#game.mapa-jogo .mesa-jogadores:is([data-arranjo="cantos"],[data-arranjo="laterais"]) .player>:is(b,small),#game.mapa-jogo[data-orientacao="paisagem"] .mesa-jogadores .player>:is(b,small){white-space:normal;overflow-wrap:anywhere}   /* cartão estreito (lados do mapa no computador, coluna do celular deitado) quebra a linha em vez de cortar */
 #game.mapa-jogo .mesa-jogadores .player>.saldo-delta{position:absolute;top:2px;right:4px;overflow:visible;z-index:1;padding:0 4px;border-radius:5px;background:#08243df0}
 @media(max-width:700px) and (orientation:portrait){
  #game.mapa-jogo #faixaJogada{flex-wrap:nowrap}
@@ -35,7 +36,6 @@
 /* Premium Game Studio: tela de fim de jogo por cima da mesa, cartas que cabem na janela e na gaveta, ícones de efeito */
 :where(.fim-jogo){position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:10px;background:#04121fcc;overflow:auto}
 :where(.fim-botoes){display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}
-.decisao-resumo .studio-card{width:min(100%,150px);margin:0 auto}   /* peso de 2 classes: vence o width 300px genérico do .studio-card */
 :where(.cartas-mao){display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:8px}
 :where(.carta-mao){display:grid;gap:6px;justify-items:center}
 .carta-mao .studio-card{width:100%}
@@ -235,10 +235,10 @@
 </main>
 <div id="aviso" class="hidden" role="alert"></div>
 
-<script src="js/vendor/peerjs.min.js?v=0.9.1"></script>
-<script src="js/regras.js?v=0.9.1"></script>
-<script src="js/bots.js?v=0.9.1"></script>
-<script src="js/rede.js?v=0.9.1"></script>
-<script src="js/interface.js?v=0.9.1"></script>
+<script src="js/vendor/peerjs.min.js?v=0.9.2"></script>
+<script src="js/regras.js?v=0.9.2"></script>
+<script src="js/bots.js?v=0.9.2"></script>
+<script src="js/rede.js?v=0.9.2"></script>
+<script src="js/interface.js?v=0.9.2"></script>
 </body>
 </html>

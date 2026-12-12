@@ -268,7 +268,24 @@
     g.dataset.orientacao = w > h ? 'paisagem' : 'retrato';
     g.dataset.tela = w >= 1024 ? 'pc' : w >= 700 ? 'tablet' : 'celular';
     g.dataset.visao = vista3d ? '3d' : '2d';
+    // M2 · Computador: jogadores em volta do mapa (CSS do GPT: data-arranjo + data-lugar). Celular/tablet: faixa.
+    const box = $('players'), n = S.players.length;
+    const arranjo = MESA_PC.matches ? (n <= 4 ? 'cantos' : 'laterais') : 'faixa';
+    box.dataset.arranjo = arranjo;
+    const lugares = arranjo === 'cantos' ? LUGARES_CANTOS : arranjo === 'laterais' ? lugaresLaterais(n) : [];
+    box.querySelectorAll('.player').forEach(e => { const l = lugares[+e.dataset.jogador]; if (l) e.dataset.lugar = l; else delete e.dataset.lugar; });
   }
+  // Ordem das jogadas no sentido horário: canto de cima à esquerda, cima à direita, baixo à direita, baixo à esquerda
+  const LUGARES_CANTOS = ['nw', 'ne', 'se', 'sw'];
+  // 5 a 8: começa em cima à esquerda, desce pela direita e sobe pela esquerda (metade de cada lado)
+  function lugaresLaterais(n) {
+    const dir = Math.floor(n / 2), esq = n - dir, l = ['w1'];
+    for (let k = 1; k <= dir; k++) l.push('e' + k);
+    for (let k = esq; k >= 2; k--) l.push('w' + k);
+    return l;
+  }
+  // Mesmo limite do CSS (css/estilo.css: min-width 1024 e min-height 550)
+  const MESA_PC = matchMedia('(min-width: 1024px) and (min-height: 550px)');
   // Onde está uma casa na tela (2D ou 3D)
   function casaNaTelaXY(i) {
     if (vista3d && vista3d.casaNaTela) { const [x, y] = vista3d.casaNaTela(i); if (Number.isFinite(x)) return { x, y }; }
@@ -351,13 +368,22 @@
   // Dinheiro nos cartões dos jogadores: no celular em pé o cartão é estreito, então abrevia
   // (R$ 1,55 mi / R$ 950 mil). O valor completo fica no title do cartão e na gaveta de imóveis.
   const celularEmPe = matchMedia('(max-width:700px) and (orientation:portrait)');
-  const fmtCartao = v => {
-    if (!celularEmPe.matches) return fmt(v);
-    const a = Math.abs(v), sinal = v < 0 ? '-' : '';
-    if (a >= 1000) return sinal + 'R$ ' + (Math.floor(a / 10) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi';
-    return sinal + 'R$ ' + Math.round(a).toLocaleString('pt-BR') + ' mil';
+  // Abaixo de 1440 px os cartões também são estreitos: cantos/laterais do computador (coluna de 138 a 220 px),
+  // coluna do celular deitado e faixa do tablet
+  const cartaoEstreito = () => celularEmPe.matches || innerWidth < 1440;
+  const fmtCartao = (v, semRS = false) => {
+    if (!cartaoEstreito()) return fmt(v);
+    const a = Math.abs(v), sinal = v < 0 ? '-' : '', rs = semRS ? '' : 'R$ ';
+    if (a >= 1000) return sinal + rs + (Math.floor(a / 10) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi';
+    return sinal + rs + Math.round(a).toLocaleString('pt-BR') + ' mil';
   };
-  celularEmPe.addEventListener('change', () => { if (S && cartoes.length) atualizarJogadores(); });
+  // Saldo na coluna estreita do celular deitado: a moeda já diz que é dinheiro, então sai o "R$"
+  const fmtSaldo = v => fmtCartao(v, celularDeitado.matches);
+  const celularDeitado = matchMedia('(orientation:landscape) and (max-height:550px) and (max-width:1023px)');
+  let estreitoAntes = null;
+  const revisarCartoes = () => { const e = cartaoEstreito(); if (e !== estreitoAntes) { estreitoAntes = e; if (S && cartoes.length) atualizarJogadores(); } };
+  celularEmPe.addEventListener('change', revisarCartoes); celularDeitado.addEventListener('change', () => { if (S && cartoes.length) atualizarJogadores(); }); MESA_PC.addEventListener('change', revisarCartoes);
+  addEventListener('resize', revisarCartoes);
 
   // Saldo contado aos poucos (em degraus) até o valor novo; com movimento reduzido, vai direto
   function contarSaldo(j, de, para) {
@@ -366,14 +392,14 @@
     const dif = para - de, sentido = dif > 0 ? 'sobe' : 'desce';
     const delta = el('span', (dif > 0 ? '+' : '−') + fmtCartao(Math.abs(dif)), 'saldo-delta'); delta.dataset.sentido = sentido;
     c.e.dataset.saldo = sentido; c.saldo.after(delta);
-    const fim = () => { c.saldo.textContent = fmtCartao(S.players[j].dead ? 0 : S.players[j].cash); };
+    const fim = () => { c.saldo.textContent = fmtSaldo(S.players[j].dead ? 0 : S.players[j].cash); };
     if (reduzido()) { fim(); saldos[j] = { t: setTimeout(() => pararSaldo(j), 1800), delta, v: para }; return; }
     const degraus = Math.min(12, Math.max(4, Math.round(Math.abs(dif) / 25))), ms = 650;
     let k = 0;
     const passo = () => {
       k++;
       const v = k >= degraus ? para : Math.round((de + dif * k / degraus) / 10) * 10;
-      c.saldo.textContent = fmtCartao(v); saldos[j].v = v;
+      c.saldo.textContent = fmtSaldo(v); saldos[j].v = v;
       if (k < degraus) saldos[j].t = setTimeout(passo, ms / degraus);
       else { fim(); saldos[j].t = setTimeout(() => pararSaldo(j), 1200); }
     };
@@ -382,7 +408,7 @@
   function pararSaldo(j) {
     const a = saldos[j]; if (!a) return;
     clearTimeout(a.t); a.delta.remove(); delete saldos[j];
-    const c = cartoes[j]; if (c) { delete c.e.dataset.saldo; if (S.players[j]) c.saldo.textContent = S.players[j].dead ? 'Faliu' : fmtCartao(S.players[j].cash); }
+    const c = cartoes[j]; if (c) { delete c.e.dataset.saldo; if (S.players[j]) c.saldo.textContent = S.players[j].dead ? 'Faliu' : fmtSaldo(S.players[j].cash); }
   }
 
   // Moeda voando de um ponto a outro da tela (jogador ↔ jogador, ou jogador ↔ banco/casa do tabuleiro)
@@ -704,6 +730,7 @@
         e.append(av, nome, saldo, pat, tags, ultima); box.append(e);
         cartoes.push({ e, nome, saldo, pat, tags, ultima });
       });
+      organizarMesa();
     }
     S.players.forEach((p, j) => {
       const c = cartoes[j];
@@ -714,7 +741,7 @@
       const tags = [sala && !p.isBot && !online(j) && '📴 desconectado', p.preso && '🚓 preso', p.shield && '🛡️ proteção', p.boost && '⚡ aluguel x2', p.discount && '🏷️ desconto', p.skip && '⏸️ perde turno'].filter(Boolean).join(' ');
       c.tags.textContent = tags; c.tags.hidden = !tags;
       if (p.dead) { pararSaldo(j); c.saldo.textContent = 'Faliu'; }
-      else if (!saldos[j]) c.saldo.textContent = fmtCartao(p.cash);
+      else if (!saldos[j]) c.saldo.textContent = fmtSaldo(p.cash);
       const u = ultimas[j];
       c.ultima.hidden = !u || j === EU;
       if (u && j !== EU) { c.ultima.textContent = 'Última: ' + NOMES[u.casa] + (u.feitos.length ? ' · ' + u.feitos.join(', ') : ''); c.ultima.dataset.nova = u.nova ? 'true' : 'false'; }

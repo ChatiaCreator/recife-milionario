@@ -47,8 +47,8 @@ async function abrir(browser, { ap = devices['iPhone 13'], n = 4, modo = 'resenh
       window.__moedas = []; new MutationObserver(l => l.forEach(r => r.addedNodes.forEach(n => n.classList && n.classList.contains('moeda-voando') && window.__moedas.push(n.innerHTML)))).observe(document.getElementById('efeitos'), { childList: true });
       window.__jogo.enviar({ type: 'roll', player: 0, dice: [2, 3] }); });
     await page.waitForFunction(() => document.querySelector('#resumoCasa .studio-card'), null, { timeout: 20000 }).catch(() => {});
-    const c = await page.evaluate(() => { const e = document.querySelector('#resumoCasa .studio-card'); if (!e) return null; const s = window.__jogo.estado(); return { tipo: e.dataset.tipo, titulo: e.querySelector('.studio-card-title').textContent, corpo: e.querySelector('.studio-card-body').textContent, nome: s.pagamento && s.pagamento.nome, valor: s.pagamento && s.pagamento.valor, fundo: getComputedStyle(e).backgroundImage }; });
-    ok(c && c.tipo === 'sorte' && c.titulo === 'Deu Bom' && c.fundo.includes('deu-bom.svg'), 'Deu Bom aparece na carta do estúdio (' + (c && c.titulo) + ')');
+    const c = await page.evaluate(() => { const e = document.querySelector('#resumoCasa .studio-card'); if (!e) return null; const s = window.__jogo.estado(); return { tipo: e.dataset.tipo, titulo: e.querySelector('.studio-card-title').textContent, corpo: e.querySelector('.studio-card-body').textContent, nome: s.pagamento && s.pagamento.nome, valor: s.pagamento && s.pagamento.valor, fundo: getComputedStyle(e).backgroundImage + ' ' + getComputedStyle(e, '::before').backgroundImage, largura: e.getBoundingClientRect().width }; });
+    ok(c && c.tipo === 'sorte' && c.titulo === 'Deu Bom' && /deu-bom\.svg|selo-sorte\.svg/.test(c.fundo), 'Deu Bom aparece na carta do estúdio (' + (c && c.titulo) + ', ' + (c && Math.round(c.largura)) + ' px)');
     ok(c && c.corpo.startsWith(c.nome) && c.corpo.includes((c.valor * 1000).toLocaleString('pt-BR')), 'texto da carta vem das regras: "' + (c && c.corpo) + '"');
     const moedas = await page.evaluate(() => window.__moedas);
     ok(moedas.length >= 1 && moedas.every(h => h.includes('data-efeito="moeda"') && !h.includes('🪙')), 'moeda voando usa o símbolo do estúdio, sem emoji');
@@ -122,11 +122,14 @@ async function abrir(browser, { ap = devices['iPhone 13'], n = 4, modo = 'resenh
       await ctx.close();
     }
     const { ctx, page, faltando } = await abrir(browser, { ap, visao: '3d', modo: 'turbo', busca: '?prototipos' });
-    await page.waitForFunction(() => { const v = window.__jogo.vista3d(); if (!v || !v.cenario) return false; const c = v.cenario(); return c.pecas.length + c.falhas.length >= 23 && c.texturas >= 18; }, null, { timeout: 120000 }).catch(() => {});
+    await page.waitForFunction(() => { const v = window.__jogo.vista3d(); if (!v || !v.cenario) return false; const c = v.cenario(); return c.pecas.length + c.falhas.length >= 23 && c.texturas >= 18 && c.logo; }, null, { timeout: 120000 }).catch(() => {});
     await page.waitForTimeout(800);
     const c = await page.evaluate(() => window.__jogo.vista3d().cenario());
     ok(c.ativo && c.pecas.length === 23 && !c.falhas.length, nome + ': 23 peças de 11 maquetes no miolo' + (c.falhas.length ? ' (faltou: ' + c.falhas + ')' : ''));
     ok(c.texturas >= 18, nome + ': texturas do chão carregadas (' + c.texturas + ' mapas)');
+    ok(c.logo && !c.sobreLogo.length, nome + ': logo em área própria, sem peça por cima' + (c.sobreLogo.length ? ' (invadem: ' + c.sobreLogo + ')' : ''));
+    // Juntar por material + instanciar repetidas: antes eram 115 malhas (uma por pedaço de cada peça)
+    ok(c.malhas <= 45, nome + ': cenário com poucas chamadas de desenho (' + c.malhas + ' malhas para 23 peças)');
     const tela = await page.evaluate(() => {
       const v = window.__jogo.vista3d(), r = document.getElementById('board3d').getBoundingClientRect();
       const casas = [...Array(40)].map((_, i) => v.casaNaTela(i)).every(([x, y]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
