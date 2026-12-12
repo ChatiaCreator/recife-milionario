@@ -59,8 +59,39 @@ O custo vem mais do número de chamadas de desenho (cada maquete tem 3–8 malha
 ## Não verificado / pendências
 - Validador oficial glTF não executado nas maquetes (o pacote também não executou).
 - FPS em aparelho real não medido.
-- O logo do miolo fica coberto pela grama quando o cenário está ligado; decidir se volta como placa no chão.
+- ~~O logo do miolo fica coberto pela grama quando o cenário está ligado~~: resolvido na V0.9.2 (placa própria).
 - 6 texturas (azulejo e tijolo) ainda sem uso; reservadas para os GLBs definitivos.
 - Avatares por índice (provisório, como o pacote indica); trocar por skin escolhida quando a seleção existir.
 - Direitos/termos dos retratos e referências: revisão pendente antes de uso comercial (conforme o pacote).
 - Nenhum asset provisório foi ligado para todo mundo: maquetes e texturas só aparecem com `?prototipos`.
+
+## V0.9.2 — MAP PREMIUM V2 (integração técnica; a arte do cenário segue com o GPT)
+
+O cenário atual continua **só com `?prototipos`** e **não é a versão artística definitiva**.
+
+### O que mudou
+- **PR #27 (GPT) integrado:** cartas horizontais com selos, classificação colorida, cartões dos jogadores no celular e botão dos dados. A regra provisória de 150 px da carta saiu do `index.html` (o CSS do GPT manda).
+- **Menos chamadas de desenho** (`js/tabuleiro3d.js`, `juntarPorMaterial`):
+  - cada GLB vira uma geometria por material; a cor do material vira cor de vértice, então peças que só mudam de cor caem no mesmo grupo;
+  - as peças repetidas (coqueiros, postes, bancos, vasos, árvores, casarios) são desenhadas como instâncias (`InstancedMesh`);
+  - funciona igual para os GLBs definitivos (com texturas, o agrupamento respeita cada mapa). Arquivo ausente continua sendo pulado.
+- **Logo em área própria:** placa de pedra no canto de baixo à direita do miolo (fora do caminho dos dados), sem grama nem peça por cima. Para abrir espaço, os 2 bancos foram para a praça e 1 coqueiro subiu. O GPT pode mudar o lugar em `LOGO` dentro de `montarCenario`.
+- **M2 (computador ≥ 1024×550):** `#players[data-arranjo]` = `cantos` (até 4) ou `laterais` (5 a 8) e `.player[data-lugar]` (`nw ne se sw` / `w1 e1…e4 w4…w2`, sentido horário na ordem das jogadas). Celular e tablet continuam em `faixa`.
+- Dinheiro dos cartões abreviado abaixo de 1440 px ("R$ 1,55 mi"); no celular deitado o saldo mostra só "1,55 mi" ao lado da moeda. Valor completo no `title`.
+
+### Medições (swiftshader, sem placa de vídeo)
+
+| Caso | Sem cenário | `?prototipos` antes (V0.9.1) | `?prototipos` agora |
+|---|---|---|---|
+| Computador 1280×800 | 62 chamadas | 215 chamadas | 104 chamadas |
+| Celular 390 px | 43 chamadas | 162 chamadas | 69 chamadas |
+| Malhas do cenário | — | 115 | 32 (23 peças) |
+
+No swiftshader o FPS oscila muito (computador com cenário entre 6 e 9 fps; celular entre 15 e 19). Isso não substitui o teste num celular de verdade.
+
+### Testes
+`motor.js` 17/17; `estudio-visual` (agora confere logo livre e no máximo 45 malhas), `mapa-experiencia` (agora com 1024×600 e conferindo arranjo, lugares, cartões fora do mapa, textos sem corte e tabuleiro estável em **todas** as telas), `camera-3d`, `etapa3-turbo`, `fluxo-jogada`, `turbo-obra` e `construcoes-3d` passaram. `lote01-3d`: ver o PR.
+
+### Para o GPT (CSS)
+- Celular deitado (844×390): a coluna dos jogadores tem só ~64 px de texto. Hoje o nome e o patrimônio quebram a linha (regra provisória); um cartão mais largo ou compacto resolveria melhor.
+- Computador com 5 a 8 jogadores: a janela de decisão (`data-lado` esquerda/direita) fica por cima da coluna de cartões daquele lado enquanto aberta. Se quiser, ela pode respeitar a largura da coluna (`clamp(138px,15vw,220px)`).
