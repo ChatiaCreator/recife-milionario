@@ -52,6 +52,8 @@
   const CENARIO = MAPA_PREMIUM ? 'premium' : PROTOTIPOS ? 'prototipo' : null;
   if (CENARIO) document.documentElement.dataset.cenario = CENARIO;
   const numero = k => { const v = parseFloat(BUSCA.get(k)); return Number.isFinite(v) ? v : undefined; };
+  // Construções PC V2 (candidatas do GPT, teste): ?prediospremium usa models/buildings/premium/ no Premium do computador
+  const PREDIOS_PREMIUM = BUSCA.has('prediospremium');
   const AJUSTE_PREMIUM = MAPA_PREMIUM ? { luz: BUSCA.get('luz') || undefined, tom: BUSCA.get('tom') || undefined, exposicao: numero('exposicao'), camera: numero('camera') } : {};
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
@@ -96,7 +98,7 @@
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],
         aoTocarCasa: i => abrirFicha(i),
-        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(),
+        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM,
       });
       if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
       vista3d = v; desenhar3d();
@@ -146,7 +148,7 @@
         const d = vista3d && vista3d.desempenho ? vista3d.desempenho() : null;
         m.textContent = 'FPS ' + fps + ' · média ' + media + ' · mínimo ' + min + ' (10 s)\n'
           + (vista3d ? '3D ' + vista3d.qualidade() + (d ? ' · ' + d.chamadas + ' chamadas · ' + Math.round(d.triangulos / 1000) + ' mil triângulos' : '') : '2D')
-          + '\n' + innerWidth + '×' + innerHeight + ' · densidade ' + (devicePixelRatio || 1) + (CENARIO ? ' · cenário ' + CENARIO : '');
+          + '\n' + innerWidth + '×' + innerHeight + ' · densidade ' + (devicePixelRatio || 1) + (d ? ' · resolução ' + d.pixel + 'x' : '') + (CENARIO ? ' · cenário ' + CENARIO : '');
       }
       requestAnimationFrame(contar);
     };

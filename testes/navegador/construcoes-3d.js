@@ -1,4 +1,5 @@
 // Construções 3D (Lote 02): nomes e peões continuam visíveis, níveis distinguíveis e variantes no lugar certo.
+// Também confere as construções PC V2 (?prediospremium, 1920x1080) com as mesmas regras.
 // Precisa do Playwright e de um servidor local:
 //   python3 -m http.server 8765   e depois   node testes/navegador/construcoes-3d.js [url]
 const { chromium, devices } = require('playwright');
@@ -22,18 +23,27 @@ async function foto(page) { return (await page.locator('#board3d').screenshot())
 
 (async () => {
   const browser = await chromium.launch({ args: ARGS });
-  for (const [rotulo, aparelho] of [['celular 390 px', devices['iPhone 13']], ['computador', { viewport: { width: 1280, height: 860 } }]]) {
+  for (const [rotulo, aparelho, extra] of [['celular 390 px', devices['iPhone 13'], ''], ['computador', { viewport: { width: 1280, height: 860 } }, ''], ['computador 1920x1080 com prédios PC V2', { viewport: { width: 1920, height: 1080 } }, '?prediospremium']]) {
     console.log(rotulo + ', 8 jogadores, 3D');
     const ctx = await browser.newContext(aparelho);
     await ctx.addInitScript(() => localStorage.setItem('recife-visao', '3d'));
     const page = await ctx.newPage();
     page.on('pageerror', e => erros.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) erros.push('console: ' + m.text()); });
-    await page.goto(URL); await page.fill('#name', 'Ana'); await page.selectOption('#count', '8'); await page.click('#start');
+    await page.goto(URL + extra); await page.fill('#name', 'Ana'); await page.selectOption('#count', '8'); await page.click('#start');
     await page.waitForFunction(() => window.__jogo.vista3d(), null, { timeout: 60000 });
     await page.waitForFunction(() => ['foliao', 'terreno', 'casa', 'casa-colonial', 'sobrado', 'edificio', 'centro-comercial', 'complexo', 'hotel']
       .every(n => window.__jogo.vista3d().modelosCarregados().includes(n)), null, { timeout: 90000 });
     ok(true, 'os 8 modelos de construção carregaram');
+    if (extra) {
+      // Construções PC V2 (?prediospremium): as 7 peças com nível vêm de models/buildings/premium/ (o terreno continua o de sempre)
+      const pp = await page.evaluate(() => window.__jogo.vista3d().prediosPremium());
+      const v2 = ['casa', 'casa-colonial', 'centro-comercial', 'sobrado', 'edificio', 'hotel', 'complexo'];
+      ok(pp.ligado && v2.every(n => pp.origem[n] === 'premium') && pp.origem.terreno === 'original', 'prédios PC V2 carregados de models/buildings/premium/ ' + JSON.stringify(pp.origem));
+    } else {
+      const pp = await page.evaluate(() => window.__jogo.vista3d().prediosPremium());
+      ok(!pp.ligado && Object.values(pp.origem).every(o => o === 'original'), 'sem ?prediospremium, as construções de sempre');
+    }
     // Espera a vez da Ana (os robôs ficam parados)
     await page.waitForFunction(() => { const s = window.__jogo.estado(); return s.turn === 0 && s.phase === 'roll' && !document.getElementById('roll').disabled; }, null, { timeout: 60000 });
 

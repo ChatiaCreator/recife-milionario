@@ -134,3 +134,11 @@ Meta: média ≥ 30 FPS na Equilibrada num aparelho intermediário.
 - Medição em 1920×1080 e 2560×1440 (navegador de teste, SwiftShader = sem placa de vídeo; vale só como teste funcional, não como FPS real): padrão 63 chamadas / 62 mil triângulos; `?mapapremium` 106 chamadas / 84 mil triângulos. Orçamento do Desktop First: até 150 mil triângulos visíveis.
 - **FPS real:** falta medir num PC com `?fps` (1080p e 1440p), anotando placa de vídeo, navegador, perfil, média e mínimo.
 - **Casario âncora:** a referência `03-casario.png` tem árvores, postes, bancos, vasos e calçada; o Desktop First pede recortar/refazer antes de modelar, ou gerar só pelo prompt de texto. Esta sessão não tem chave do Meshy; a geração fica pendente até o dono liberar o acesso e confirmar os créditos. `glb_status` continua `pendente`.
+
+## V0.9.7 — resolução 2× no PC e construções PC V2 (teste)
+
+- **Resolução:** no Premium do computador o 3D desenha com o dobro de pixels mesmo em monitor comum (densidade 1). A cada 2 s mede o FPS; abaixo de 50 desce um pouco, abaixo de 30 volta ao normal. Na medição do dono (1920×945, placa de vídeo não informada) o jogo fazia ~197 FPS em 1×, então há folga. O medidor `?fps` agora mostra "resolução Nx".
+- **Construções PC V2 (`?prediospremium`):** os 7 GLBs do pacote `Recife_Construcoes_PC_V2` ficam em `models/buildings/premium/` (os originais não mudaram). Só no Premium do computador e só com o parâmetro.
+  - Problema encontrado e contornado no código: os GLBs não têm material (o padrão glTF vira metal puro, cinza/preto) e as cores de vértice estão em sRGB (ficam lavadas). `acertarPredioV2` põe material fosco e converte as cores. **Para o GPT:** na próxima exportação, incluir um material com `metallicFactor: 0` e gravar `COLOR_0` em linear.
+  - `construcoes-3d` passa no caso novo (1920×1080, 8 jogadores, todos os níveis e variantes): nome, peão e selo visíveis, peças nos lugares certos.
+- **Teste `mapa-experiencia`:** o caso 1280×720 às vezes falhava porque o cronômetro do Turbo jogava os dados sozinho no meio do preparo do teste. O teste agora arruma o estado e joga no mesmo instante (6 de 6 rodadas sem falha).

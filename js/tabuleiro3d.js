@@ -85,7 +85,12 @@ export async function criar(container, op) {
   const Q = PERFIS[qualidade];
   const renderer = new THREE.WebGLRenderer({ antialias: Q.antialias, alpha: true, powerPreference: qualidade === 'premium' ? 'high-performance' : 'default' });
   // Sem sombra projetada ficam as sombras de contato (redondas, leves)
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pixel));
+  // Desktop First: no computador, o Premium desenha com o dobro de pixels mesmo em tela de densidade 1
+  // (bordas e texturas mais nítidas). Se o FPS cair, a resolução interna desce sozinha (ver `resolucaoAdaptavel`).
+  const DENS = devicePixelRatio || 1;
+  const pixelBase = Math.min(DENS, Q.pixel);
+  let pixelAtual = qualidade === 'premium' && !leve ? Math.max(pixelBase, Q.pixel) : pixelBase;
+  renderer.setPixelRatio(pixelAtual);
   renderer.shadowMap.enabled = Q.sombras;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -388,8 +393,33 @@ export async function criar(container, op) {
 
   // Carregamento progressivo: o tabuleiro aparece na hora; cada modelo entra quando termina de baixar
   const carregador = new THREE.GLTFLoader();
+  // Construções PC V2 (teste, ?prediospremium): só no Premium do computador. Cada peça tenta
+  // models/buildings/premium/<nome>.glb e, se faltar, volta ao modelo de sempre.
+  const PREDIOS_V2 = !!op.prediosPremium && qualidade === 'premium' && !leve;
+  const origemPredio = {};
+  // Os GLBs V2 vêm sem material (o padrão glTF é metal puro: fica cinza/preto sem reflexo) e com a cor
+  // de vértice gravada em sRGB. Aqui: material fosco e cor convertida para linear. Só nas peças sem material.
+  const linear = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  function acertarPredioV2(obj) {
+    obj.traverse(o => {
+      if (!o.isMesh || o.material.name || o.material.map) return;
+      o.material.metalness = 0; o.material.roughness = 0.78;
+      const cor = o.geometry.getAttribute('color');
+      if (cor && cor.normalized) {
+        const v = new Float32Array(cor.count * 3);
+        for (let k = 0; k < cor.count; k++) { v[k * 3] = linear(cor.getX(k)); v[k * 3 + 1] = linear(cor.getY(k)); v[k * 3 + 2] = linear(cor.getZ(k)); }
+        o.geometry.setAttribute('color', new THREE.BufferAttribute(v, 3));
+      }
+    });
+  }
+  const baixar = (nome, cfg) => {
+    const v2 = PREDIOS_V2 && cfg.nivel > 0 ? 'models/buildings/premium/' + cfg.arquivo.split('/').pop() : null;
+    if (!v2) return carregador.loadAsync(cfg.arquivo).then(g => { if (cfg.nivel !== undefined) origemPredio[nome] = 'original'; return g; });
+    return carregador.loadAsync(v2).then(g => { origemPredio[nome] = 'premium'; acertarPredioV2(g.scene); return g; },
+      () => carregador.loadAsync(cfg.arquivo).then(g => { origemPredio[nome] = 'original'; return g; }));
+  };
   for (const [nome, cfg] of Object.entries(MODELOS)) {
-    carregador.loadAsync(cfg.arquivo).then(gltf => {
+    baixar(nome, cfg).then(gltf => {
       if (!vivo) return;
       const obj = gltf.scene, caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
       const esc = cfg.nivel === undefined ? cfg.altura / (tam.y || 1)
@@ -1188,6 +1218,23 @@ export async function criar(container, op) {
 
   const observador = new ResizeObserver(ajustar); observador.observe(container); ajustar();
 
+  // Resolução interna adaptável (só quando o Premium do computador desenha acima da densidade da tela):
+  // a cada 2 s mede o FPS; abaixo de 50 desce 0,25; abaixo de 30 volta direto à densidade da tela. Nunca sobe de novo.
+  const resolucaoAdaptavel = { quadros: 0, inicio: performance.now() + 3000 };
+  function medirResolucao(agora) {
+    if (pixelAtual <= pixelBase) return;
+    const r = resolucaoAdaptavel;
+    if (agora < r.inicio) return;
+    r.quadros++;
+    const passou = agora - r.inicio;
+    if (passou < 2000) return;
+    const fps = r.quadros * 1000 / passou;
+    r.quadros = 0; r.inicio = agora;
+    if (fps >= 50) return;
+    pixelAtual = fps < 30 ? pixelBase : Math.max(pixelBase, pixelAtual - 0.25);
+    renderer.setPixelRatio(pixelAtual); ajustar();
+  }
+
   let quadro = 0, antes = performance.now();
   function laco(agora) {
     if (!vivo) return;
@@ -1202,6 +1249,7 @@ export async function criar(container, op) {
     animarObras(agora);
     if (aguaNormal && Q.aguaAnimada && !movimentoReduzido) aguaNormal.offset.x = (aguaNormal.offset.x + dt * 0.03) % 1;   // correnteza leve do rio
     renderer.render(cena, camera);
+    medirResolucao(agora);
   }
   quadro = requestAnimationFrame(laco);
 
@@ -1210,6 +1258,7 @@ export async function criar(container, op) {
     lancar,
     facesParaCima,
     modelosCarregados: () => Object.keys(modelos),
+    prediosPremium: () => ({ ligado: PREDIOS_V2, origem: { ...origemPredio } }),
     // Para os testes: posição de cada peão no tabuleiro (casa mais próxima) e números do desenho
     casasDosPeoes: () => peoes.map(pe => {
       if (!pe || !pe.g.visible) return null;
