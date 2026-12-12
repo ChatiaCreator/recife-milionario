@@ -50,14 +50,14 @@
 <circle cx="405" cy="775" r="58" fill="url(#tile)" stroke="#a68b65" stroke-width="5"/>
 <circle cx="405" cy="775" r="49" fill="#e5cfa7" stroke="#f3e3c1" stroke-width="3"/>
 <!-- placa vazia: logo oficial aplicado pelo motor, não desenhar texto na textura -->
-<rect x="337" y="557" width="175" height="76" rx="16" fill="#8b714e" opacity=".5"/>
-<rect x="338" y="553" width="173" height="74" rx="15" fill="#103951" stroke="url(#gold)" stroke-width="4"/>
-<rect x="346" y="561" width="157" height="58" rx="10" fill="none" stroke="#caa85c" stroke-width="1"/>
+<rect x="335" y="563" width="180" height="116" rx="16" fill="#8b714e" opacity=".5"/>
+<rect x="335" y="559" width="180" height="116" rx="15" fill="#103951" stroke="url(#gold)" stroke-width="4"/>
+<rect x="342" y="566" width="166" height="102" rx="10" fill="none" stroke="#caa85c" stroke-width="1"/>
 <!-- largo reservado aos dados; piso regular, sem postes nem plantas -->
 <rect x="533" y="548" width="322" height="311" rx="31" fill="#a18b6d" opacity=".35"/>
 <rect x="535" y="540" width="318" height="312" rx="28" fill="url(#stone)" stroke="#ad9570" stroke-width="4"/>
 <rect x="547" y="552" width="294" height="288" rx="21" fill="url(#paver)" stroke="#f0e0bc" stroke-width="3"/>
 <path d="M560 577H828M560 815H828" stroke="#ae946e" stroke-width="2" opacity=".6"/>
 <!-- pequenos detalhes de pavimento nos acessos à praça -->
-<path d="M143 544H230M143 552H230M339 654H504M339 662H504M544 510H642" fill="none" stroke="#eaddbc" stroke-width="2"/>
+<path d="M143 544H230M143 552H230M544 510H642" fill="none" stroke="#eaddbc" stroke-width="2"/>
 </svg>
