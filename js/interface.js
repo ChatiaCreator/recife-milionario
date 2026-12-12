@@ -41,6 +41,10 @@
   const casas = [];        // referências das 40 casas (criadas uma vez só)
 
   // ---------- Visão 3D (V0.6) ----------
+  // Cenário de teste do estúdio (maquetes provisórias no miolo do 3D): só com ?prototipos no endereço.
+  // Não é a arte final; fica desligado para todo mundo até o GPT aprovar os modelos definitivos.
+  const PROTOTIPOS = new URLSearchParams(location.search).has('prototipos');
+  if (PROTOTIPOS) document.documentElement.dataset.cenario = 'prototipo';
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
   let vista3d = null, abrindo3d = false, dadosRolando = false, destino = null, chegada = null;
@@ -84,6 +88,7 @@
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],
         aoTocarCasa: i => abrirFicha(i),
+        cenario: PROTOTIPOS ? 'prototipo' : null,
       });
       if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
       vista3d = v; desenhar3d();
@@ -396,7 +401,8 @@
     const a = centroDe(de), b = centroDe(para);
     if (Math.hypot(b.x - a.x, b.y - a.y) < 8) return;
     const m = el('div', undefined, 'moeda-voando'); m.dataset.tipo = tipo;
-    m.append(el('span', '🪙', 'moeda-icone'), el('span', fmt(valor), 'moeda-valor'));
+    const icone = el('span', undefined, 'moeda-icone studio-effect-icon'); icone.dataset.efeito = 'moeda';   // símbolo do estúdio (SVG no CSS)
+    m.append(icone, el('span', fmt(valor), 'moeda-valor'));
     $('efeitos').append(m);
     const meio = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 40 };
     const anim = m.animate([
@@ -664,6 +670,7 @@
     atualizarDivida();
     atualizarProposta();
     atualizarLeilao();
+    atualizarFim();
     $('decisao').classList.toggle('hidden', ['purchase', 'obra', 'divida', 'resumoCasa', 'auction', 'offer'].every(id => $(id).classList.contains('hidden')));
     posicionarJanela();
     organizarMesa();
@@ -861,7 +868,68 @@
     t = t.charAt(0).toUpperCase() + t.slice(1);
     box.dataset.tipo = pg.tipo;
     box.dataset.sentido = pg.para === EU ? 'recebeu' : pg.de === EU ? 'pagou' : 'outros';
-    box.textContent = t;
+    // Deu Bom / Deu Aperreio: a carta sorteada aparece na moldura do estúdio (texto em HTML, nunca na arte)
+    if (pg.tipo === 'sorte' || pg.tipo === 'reves') box.replaceChildren(cartaEstudio(pg.tipo, NOMES[pg.casa], t));
+    else box.textContent = t;
+  }
+
+  // ---------- Fim de jogo (tela de vitória do estúdio) ----------
+  // A classificação segue o motor (encerrarPartida): quem sobrou, por patrimônio; depois quem faliu.
+  // Abre uma vez por partida; "Ver o tabuleiro" fecha e deixa olhar o mapa.
+  let fimVisto = false;
+  function atualizarFim() {
+    const box = $('fimDeJogo');
+    if (S.phase !== 'over' || animando) { if (S.phase !== 'over') { fimVisto = false; box.classList.add('hidden'); } return; }
+    if (fimVisto) return;
+    fimVisto = true;
+    const vivos = S.players.map((p, j) => j).filter(j => !S.players[j].dead).sort((a, b) => R.patrimonio(S, b) - R.patrimonio(S, a));
+    const falidos = S.players.map((p, j) => j).filter(j => S.players[j].dead);
+    const venceu = S.winner;
+    $('fimTitulo').textContent = venceu === null || venceu === undefined ? 'Fim de jogo' : venceu === EU ? 'Você venceu!' : S.players[venceu].name + ' venceu!';
+    $('fimResumo').textContent = venceu === null || venceu === undefined ? 'Ninguém sobrou de pé.' : (venceu === EU ? 'Recife é sua' : 'Recife é de ' + S.players[venceu].name) + ' · patrimônio de ' + fmt(R.patrimonio(S, venceu)) + '.';
+    $('fimRanking').replaceChildren(...[...vivos, ...falidos].map((j, k) => {
+      const p = S.players[j], li = el('li');
+      li.dataset.jogador = j; if (j === venceu) li.dataset.vencedor = 'true';
+      li.append(el('span', (k + 1) + 'º ' + p.name + (j === EU ? ' (você)' : '')), el('span', p.dead ? 'faliu' : fmt(R.patrimonio(S, j))));
+      return li;
+    }));
+    $('revanche').classList.toggle('hidden', !!sala);   // numa sala, quem decide é o anfitrião pelo menu
+    fecharGavetas(); fecharFicha();
+    box.classList.remove('hidden');
+    $('fimTitulo').focus({ preventScroll: true });
+    // Festa curta: troféu, estrelas e confete sobre a tela (sem movimento reduzido)
+    const r = box.querySelector('.studio-victory').getBoundingClientRect();
+    ['estrela', 'confete', 'estrela', 'confete', 'estrela', 'confete'].forEach((ef, k) =>
+      efeitoNoPonto(ef, { x: r.left + r.width * (0.12 + 0.15 * k), y: r.top + 30 + (k % 2) * 24 }, k * 120));
+  }
+  const fecharFim = () => $('fimDeJogo').classList.add('hidden');
+  $('fimVerMapa').onclick = fecharFim;
+  $('fimMenu').onclick = () => sair();
+  $('revanche').onclick = () => {
+    if (sala) return;
+    const jogadores = S.players.map(p => ({ name: p.name, isBot: p.isBot }));
+    S = R.criarPartida({ jogadores, mode: S.mode, ajustes: S.ajustes || ajustesDeTeste() });
+    fecharFim(); abrirJogo();
+  };
+
+  // Carta do estúdio: moldura por tipo (sorte | reves | estrategica), título e texto vindos das regras
+  function cartaEstudio(tipo, titulo, texto) {
+    const c = el('div', undefined, 'studio-card'); c.dataset.tipo = tipo;
+    c.append(el('div', titulo, 'studio-card-title'), el('div', texto, 'studio-card-body'));
+    return c;
+  }
+  // Símbolo do estúdio que sobe e some sobre um ponto da tela (obra, estrela, confete). Só enfeite:
+  // não mexe em saldo nem em regra; com movimento reduzido não aparece.
+  function efeitoNoPonto(efeito, ponto, atraso = 0) {
+    if (reduzido()) return;
+    const e = el('span', undefined, 'studio-effect-icon efeito-voando'); e.dataset.efeito = efeito;
+    $('efeitos').append(e);
+    const a = e.animate([
+      { transform: `translate(${ponto.x}px,${ponto.y}px) translate(-50%,-50%) scale(.4)`, opacity: 0 },
+      { transform: `translate(${ponto.x}px,${ponto.y - 18}px) translate(-50%,-50%) scale(1.1)`, opacity: 1, offset: 0.3 },
+      { transform: `translate(${ponto.x}px,${ponto.y - 46}px) translate(-50%,-50%) scale(.9)`, opacity: 0 }
+    ], { duration: 1100, delay: atraso, easing: 'ease-out', fill: 'backwards' });
+    a.onfinish = a.oncancel = () => e.remove();
   }
 
   // 2D: casa que acabou de ganhar um nível recebe a classe .obra-nova por 1,2 s (o GPT pode animar)
@@ -870,6 +938,7 @@
     if (niveisAntes) for (let i = 0; i < 40; i++) {
       if ((S.levels[i] || 0) > (niveisAntes[i] || 0) && casas[i]) {
         const t = casas[i].el; t.classList.add('obra-nova'); setTimeout(() => t.classList.remove('obra-nova'), 1200);
+        efeitoNoPonto('obra', centroDe({ casa: i }));
       }
     }
     niveisAntes = Object.assign({}, S.levels);
@@ -968,10 +1037,16 @@
     const alvo = selectDe(adversarios, i => 'Alvo: ' + S.players[i].name);
     st.append(alvo);
     const desc = { cash: c => 'receba ' + fmt(c[2]), fee: c => 'cobra ' + fmt(c[2]) + ' do alvo', skip: () => 'alvo perde um turno', shield: () => 'proteção contra cartas', discount: () => 'paga meio aluguel', boost: () => 'aluguel dobrado' };
+    // Cada carta na moldura do estúdio; o botão fica fora da área de texto
+    const mao = el('div', undefined, 'cartas-mao');
     me.hand.forEach((id, j) => {
-      const c = CARTAS[id];
-      st.append(botao(c[0] + ' — ' + desc[c[1]](c), () => minha('useCard', { index: j, target: +alvo.value }), ok));
+      const c = CARTAS[id], texto = desc[c[1]](c), item = el('div', undefined, 'carta-mao');
+      const usar = botao('Usar', () => minha('useCard', { index: j, target: +alvo.value }), ok);
+      usar.setAttribute('aria-label', 'Usar ' + c[0] + ': ' + texto);
+      item.append(cartaEstudio('estrategica', c[0], texto.charAt(0).toUpperCase() + texto.slice(1)), usar);
+      mao.append(item);
     });
+    st.append(mao);
   }
 
   function atualizarTroca() {
@@ -1240,7 +1315,7 @@
   document.querySelectorAll('.gaveta-fechar').forEach(b => { b.onclick = fecharGavetas; });
   $('fundoGaveta').onclick = fecharGavetas;
   $('fecharFicha').onclick = fecharFicha;
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { fecharGavetas(); fecharFicha(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { fecharGavetas(); fecharFicha(); fecharFim(); } });
   addEventListener('resize', () => { if (S && !$('game').classList.contains('hidden')) { organizarMesa(); posicionarJanela(); } });
 
   // ---------- Ajustes de teste (Turbo) ----------

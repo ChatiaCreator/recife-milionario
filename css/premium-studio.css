@@ -1,0 +1,42 @@
+/* Recife Milionário — complemento visual. Integrar após css/estilo.css, revisar conflitos.
+   Não muda estado do jogo. Novos componentes .studio-card e .studio-victory precisam do HTML do Claude. */
+#menu .menu,#lobby .menu{border:1px solid #d4a43e;border-top:2px solid #ffe18a;background:linear-gradient(145deg,#16476aee,#08243df7 62%);border-radius:24px;box-shadow:0 18px 55px #04162599,inset 0 1px #fff4;max-width:min(470px,100%);padding:clamp(16px,3vw,30px)}
+#menu .menu h2,#lobby .menu h2{color:#ffe18a;font-weight:900;letter-spacing:.01em;text-shadow:0 2px #08243d}
+#menu .menu h3{color:#fff3db;font-size:15px;letter-spacing:.025em;border-top:1px solid #c3a35a55;padding-top:12px}
+#menu .menu input:not([type=range]),#menu .menu select,#lobby .menu select{min-height:44px;background:#fff3db;color:#08243d;border:1px solid #d4a43e;border-radius:10px;padding:9px 12px}
+#menu .menu #criarSala,#menu .menu #start{min-height:50px;font-weight:900;letter-spacing:.02em}
+#menu .menu #criarSala{background:linear-gradient(#fff0ae,#ecc34e 48%,#c88b29);color:#08243d;border-color:#ffe18a;box-shadow:inset 0 1px #fff,0 3px #8e5716,0 5px 12px #0006}
+#lobby #lobbyJogadores{background:#0a2d46;border:1px solid #7894a5;border-radius:12px;padding:8px;text-align:left;overflow-wrap:anywhere}
+#lobby #lobbyStatus{color:#ffe18a;font-size:14px}
+#lobby .codigo-sala{font-variant-numeric:tabular-nums;color:#ffe18a;text-shadow:0 2px #071a2b;letter-spacing:.12em}
+#menu button:focus-visible,#lobby button:focus-visible,.studio-card button:focus-visible,.studio-victory button:focus-visible{outline:3px solid #ffe18a;outline-offset:3px}
+#players .player[data-jogador] .avatar{background-position:center!important;background-size:cover!important;font-size:0!important;border:2px solid var(--cor-jogador,#d4a43e);border-radius:9px}
+#players .player[data-jogador="0"] .avatar{background-image:url('../img/avatars/01-foliao.webp')!important}
+#players .player[data-jogador="1"] .avatar{background-image:url('../img/avatars/02-folia.webp')!important}
+#players .player[data-jogador="2"] .avatar{background-image:url('../img/avatars/03-empresario.webp')!important}
+#players .player[data-jogador="3"] .avatar{background-image:url('../img/avatars/04-gamer.webp')!important}
+#players .player[data-jogador="4"] .avatar{background-image:url('../img/avatars/05-cozinheira.webp')!important}
+#players .player[data-jogador="5"] .avatar{background-image:url('../img/avatars/06-executivo.webp')!important}
+#players .player[data-jogador="6"] .avatar{background-image:url('../img/avatars/07-estudante.webp')!important}
+#players .player[data-jogador="7"] .avatar{background-image:url('../img/avatars/08-construtor.webp')!important}
+#players .player.active .avatar{border-color:#ffe18a;box-shadow:0 0 8px #e9c66688}
+/* Text stays HTML, never baked into the card art. */
+.studio-card{position:relative;width:min(100%,300px);aspect-ratio:5/7;background: url('../img/cards/estrategica.svg') center/100% 100% no-repeat;color:#fff3db;isolation:isolate;overflow:hidden;container-type:inline-size}
+.studio-card[data-tipo="sorte"]{background-image:url('../img/cards/deu-bom.svg')}
+.studio-card[data-tipo="reves"]{background-image:url('../img/cards/deu-aperreio.svg')}
+.studio-card .studio-card-title{position:absolute;top:40%;left:8%;right:8%;text-align:center;font-size:7cqw;font-weight:900;color:#fff3db;line-height:1.05;text-shadow:0 2px #0008}
+.studio-card .studio-card-body{position:absolute;top:50.5%;left:10%;right:10%;bottom:10%;padding:5%;display:grid;align-content:center;color:#08243d;text-align:center;font-size:clamp(12px,5cqw,16px);line-height:1.3;overflow:auto}
+.studio-victory{position:relative;width:min(94vw,560px);padding:clamp(20px,4vw,36px);text-align:center;background:radial-gradient(ellipse at 50% 15%,#285f7a,#08243d 66%);color:#fff3db;border:2px solid #d4a43e;border-radius:24px;box-shadow:0 16px 65px #061622bb,inset 0 1px #ffe18a66}
+.studio-victory .studio-trophy{width:100px;height:100px;margin:auto;background:url('../img/effects/trofeu.svg') center/contain no-repeat}
+.studio-victory h2{color:#ffe18a;font-size:clamp(28px,7vw,48px);line-height:1;margin:12px 0}
+.studio-victory .studio-ranking{list-style:none;padding:0;display:grid;gap:7px;text-align:left}
+.studio-victory .studio-ranking li{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border:1px solid #7095ac;border-radius:9px;background:#143f59;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.studio-victory button{min-height:44px;margin:4px}
+.studio-effect-icon{display:inline-block;width:24px;height:24px;background-size:contain;background-repeat:no-repeat;background-position:center;pointer-events:none}
+.studio-effect-icon[data-efeito="moeda"]{background-image:url('../img/effects/moeda.svg')}
+.studio-effect-icon[data-efeito="obra"]{background-image:url('../img/effects/construcao.svg')}
+.studio-effect-icon[data-efeito="vitoria"]{background-image:url('../img/effects/trofeu.svg')}
+.studio-effect-icon[data-efeito="estrela"]{background-image:url('../img/effects/estrela.svg')}
+.studio-effect-icon[data-efeito="confete"]{background-image:url('../img/effects/confete.svg')}
+@media(max-width:600px){#menu,#lobby{padding:max(8px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));background-attachment:scroll}#menu .menu,#lobby .menu{padding:14px;border-radius:17px}#menu .menu img,#lobby .menu img{max-height:132px}#menu .menu h3{margin:10px 0 4px;padding-top:8px}}
+@media(prefers-reduced-motion:reduce){.studio-card,.studio-victory,.studio-effect-icon{animation:none!important;transition:none!important}}

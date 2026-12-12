@@ -48,3 +48,21 @@ Os quatro arquivos ativos substituem as construções provisórias pelo carregad
 - **Lote do dono:** uma placa fina na cor do dono fica embaixo de cada peça.
 - **Selo do nível:** bolinha na cor do dono com o número de 1 a 4, sempre com 14 px na tela (`TAM_SELO`), no chão, colada à borda de dentro da casa. O terreno não tem selo.
 - **Para ajustar escala e cores:** `ALTURA_DO_NIVEL`, `LARGURA_PREDIO`, `FUNDO_PREDIO`, `TAM_SELO` e a função `selo()` ficam no começo da seção de construções de `js/tabuleiro3d.js`.
+
+## Cenário M5 · maquetes provisórias (pacote Premium Game Studio)
+
+Onze maquetes geométricas do GPT (trimesh, materiais PBR sólidos, sem texturas), em `cenario/prototipos/`. **Não são a arte final.** O jogo só as mostra com `?prototipos` no endereço, no miolo do 3D, junto com as texturas de `img/textures/`. Servem para avaliar composição e enquadramento. Os GLBs definitivos vão para `cenario/<nome>.glb` (lista e metas em `studio/asset-manifest.json`; prompts em `studio/entrega-visual/INSTRUCOES-MESHY.md`).
+
+| Arquivo | Triângulos | KiB | Uso no teste |
+|---|---:|---:|---|
+| `igreja.glb` | 552 | 13 | margem de cima, à esquerda |
+| `casario.glb` | 512 | 15 | margem de cima (2 cópias) |
+| `ponte-mauricio.glb` | 888 | 20 | atravessa o rio |
+| `barco.glb` | 184 | 7 | no rio |
+| `marco-zero.glb` | 296 | 9 | praça de calçada portuguesa |
+| `galo.glb` | 1.864 | 37 | ao lado da praça |
+| `coqueiro.glb` | 712 | 17 | 6 cópias |
+| `arvore-tropical.glb` | 760 | 14 | 2 cópias |
+| `poste.glb` | 968 | 20 | 3 cópias |
+| `banco.glb` | 284 | 9 | 2 cópias |
+| `vaso.glb` | 1.904 | 36 | 3 cópias |
