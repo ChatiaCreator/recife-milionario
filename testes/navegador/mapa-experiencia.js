@@ -84,6 +84,11 @@ const aberta = (page, id) => page.evaluate(i => !document.getElementById(i).clas
       ok(m.lugares.every(l => l) && new Set(m.lugares).size === c.n, 'cada cartão tem o seu lugar: ' + m.lugares.join(' '));
       ok(!m.cartoesSobreMapa, 'cartões dos jogadores fora do mapa' + (m.cartoesSobreMapa ? ' (' + m.cartoesSobreMapa + ' por cima)' : ''));
     }
+    // M4 (computador, 3D): visão geral com o tabuleiro centrado na altura e ocupando bem a área
+    if (pc && c.visao === '3d') {
+      const e = await page.evaluate(() => { const v = window.__jogo.vista3d(), r = document.getElementById('board3d').getBoundingClientRect(); const pts = [...Array(40)].map((_, i) => v.casaNaTela(i)); const ys = pts.map(p => p[1]); return { cima: Math.min(...ys) - r.top, baixo: r.bottom - Math.max(...ys), alt: (Math.max(...ys) - Math.min(...ys)) / r.height }; });
+      ok(Math.abs(e.cima - e.baixo) <= 0.06 * (e.cima + e.baixo + 400) && e.alt >= 0.74, 'visão geral centrada: sobra ' + Math.round(e.cima) + ' px em cima e ' + Math.round(e.baixo) + ' px embaixo; casas ocupam ' + Math.round(e.alt * 100) + '% da altura');
+    }
     ok(!m.cortados.length, 'nome e dinheiro dos jogadores sem corte' + (m.cortados.length ? ': ' + m.cortados.join(' | ') : ''));
     ok(!m.antigos.length, 'colunas antigas removidas' + (m.antigos.length ? ': ' + m.antigos : ''));
     await page.screenshot({ path: OUT + c.nome.replace(/\W+/g, '-') + '.png' });
