@@ -57,6 +57,9 @@
   const LIMITE_RODADAS = { classic: 40, resenha: 25, chaos: 15, turbo: 15 };
   // Turbo Recife (Gameplay V2): partida curta, menos dinheiro e construção ao parar no próprio imóvel
   const DINHEIRO_DO_MODO = { turbo: 1500 };
+  // Turbo: quem joga depois começa uma casa à frente e com R$ 50 mil a mais por posição.
+  // Simulador (Etapa 3): sem isso o 1º jogador vencia 55% com 2 jogadores, 30% com 4 e 17,5% com 8; com isso, 50,5%, 27% e 10,6%.
+  const VANTAGEM_TURBO = { casas: 1, dinheiro: 50 };
 
   // ---------- Utilidades ----------
   const fmt = n => 'R$ ' + Math.round(n * 1000).toLocaleString('pt-BR');
@@ -172,6 +175,27 @@
     return false;
   }
 
+  // Turbo: uma pessoa (bot não) sem dinheiro na mão, mas com o que hipotecar ou vender, escolhe o quê (s.divida).
+  // Ao tocar "Pagar" (ou quando o tempo acaba) o motor cobra como sempre: vende e hipoteca o que faltar.
+  function deveEscolher(s, pagador, valor) {
+    const p = s.players[pagador];
+    if (s.mode !== 'turbo' || p.isBot || p.cash >= valor) return false;
+    return cobrar(clonar(s), pagador, valor);   // dá para pagar sem falir?
+  }
+  function pagarOuDever(s, pagador, valor, credor, pagamento) {
+    if (deveEscolher(s, pagador, valor)) { s.divida = { jogador: pagador, valor, credor: credor === undefined ? null : credor, pagamento }; return false; }
+    pagarAgora(s, pagador, valor, credor, pagamento);
+    return true;
+  }
+  function pagarAgora(s, pagador, valor, credor, pagamento) {
+    const temCredor = credor !== undefined && credor !== null, antes = temCredor ? s.players[credor].cash : 0;
+    const ok = cobrar(s, pagador, valor, temCredor ? credor : undefined);
+    // quanto o dono realmente recebeu (menos que o aluguel se o pagador quebrou)
+    if (pagamento.tipo === 'aluguel') pagamento.valor = s.players[credor].cash - antes;
+    s.pagamento = pagamento;
+    return ok;
+  }
+
   // Roteiro de movimentos da jogada (s.passos), na ordem em que aconteceram. A tela só segue o roteiro:
   //   {tipo: 'andar', jogador, de, casas}         anda casa por casa (pode passar pela Partida)
   //   {tipo: 'levar', jogador, de, para, motivo}  vai direto para outra casa (delegacia; depois: viagens e cartas)
@@ -198,6 +222,7 @@
     return extra;
   }
 
+  const FALTOU = ' Faltou dinheiro: escolha o que hipotecar ou vender e pague.';
   // Resolve a casa onde o jogador da vez parou
   function cair(s, p, texto) {
     const i = p.pos;
@@ -217,23 +242,22 @@
       }
       else if (s.mortgages[i]) texto += 'Imóvel hipotecado: não paga aluguel.';
       else {
-        const v = aluguel(s, i, dono, s.turn), antes = s.players[dono].cash;
-        cobrar(s, s.turn, v, dono);
-        // quanto o dono realmente recebeu (menos que o aluguel se o pagador quebrou)
-        s.pagamento = { tipo: 'aluguel', de: s.turn, para: dono, valor: s.players[dono].cash - antes, devido: v, casa: i };
+        const v = aluguel(s, i, dono, s.turn);
+        const pago = pagarOuDever(s, s.turn, v, dono, { tipo: 'aluguel', de: s.turn, para: dono, valor: 0, devido: v, casa: i });
         s.players[dono].boost = false; p.discount = false;
-        texto += 'Aluguel para ' + s.players[dono].name + ': ' + fmt(v) + '.';
+        texto += 'Aluguel para ' + s.players[dono].name + ': ' + fmt(v) + '.' + (pago ? '' : FALTOU);
       }
     } else if (CASAS_SORTE.includes(i)) {
       const c = sortear(s, SORTE); p.cash += c[1]; texto += c[0] + ': recebeu ' + fmt(c[1]) + '.';
       s.pagamento = { tipo: 'sorte', de: null, para: s.turn, valor: c[1], casa: i, nome: c[0] };
     } else if (CASAS_REVES.includes(i)) {
       const c = sortear(s, REVES);
-      if (c[1]) { cobrar(s, s.turn, c[1]); texto += c[0] + ': pagou ' + fmt(c[1]) + '.'; s.pagamento = { tipo: 'reves', de: s.turn, para: null, valor: c[1], casa: i, nome: c[0] }; }
+      if (c[1]) { const pago = pagarOuDever(s, s.turn, c[1], null, { tipo: 'reves', de: s.turn, para: null, valor: c[1], casa: i, nome: c[0] }); texto += c[0] + ': ' + (pago ? 'pagou ' : 'deve ') + fmt(c[1]) + '.' + (pago ? '' : FALTOU); }
       else { p.skip = (p.skip || 0) + 1; texto += c[0] + ': perde o próximo turno.'; }
     } else if (i === 4 || i === 38) {
-      const v = i === 4 ? 100 : 150; cobrar(s, s.turn, v); texto += 'Taxa: ' + fmt(v) + '.';
-      s.pagamento = { tipo: 'taxa', de: s.turn, para: null, valor: v, casa: i };
+      const v = i === 4 ? 100 : 150;
+      const pago = pagarOuDever(s, s.turn, v, null, { tipo: 'taxa', de: s.turn, para: null, valor: v, casa: i });
+      texto += 'Taxa: ' + fmt(v) + '.' + (pago ? '' : FALTOU);
     } else if (i === VA_DELEGACIA) {
       prender(s, p); texto += 'Foi para a delegacia!';
     }
@@ -369,6 +393,15 @@
       proximoLance(s);
     },
 
+    pagarDivida(s) {
+      const d = s.divida;
+      if (!d) return 'Não há nada para pagar.';
+      s.divida = null;
+      const p = s.players[d.jogador], ok = pagarAgora(s, d.jogador, d.valor, d.credor, d.pagamento);
+      if (ok) dizer(s, p.name + ' pagou ' + fmt(d.valor) + (d.credor !== null ? ' para ' + s.players[d.credor].name : '') + '.');
+      else s.message = s.log[0];   // cobrar() já contou a falência ou a segunda chance
+    },
+
     endTurn(s) {
       if (s.phase !== 'end' || s.offer || s.auction) return 'Ainda não dá para encerrar o turno.';
       const p = s.players[s.turn];
@@ -472,6 +505,9 @@
     const s = clonar(estado);
     s.lastMove = null; // só andar() registra deslocamento nesta ação (evita repetir a trilha antiga na 3ª dupla)
     s.passos = [];     // roteiro de movimentos desta ação
+    if (s.divida && !['mortgage', 'sell', 'pagarDivida'].includes(acao.type))
+      return { ok: false, estado, erro: 'Primeiro pague ' + fmt(s.divida.valor) + ': hipoteque ou venda o que precisar e toque em Pagar.' };
+    if (acao.type === 'pagarDivida' && !s.divida) return { ok: false, estado, erro: 'Não há nada para pagar.' };
     const erro = ACOES[acao.type](s, acao);
     if (erro) return { ok: false, estado, erro };
     s.n = (estado.n || 0) + 1;          // número da jogada: os celulares usam para saber o que é novo
@@ -499,19 +535,21 @@
         preso: false, tentativas: 0, hand: [], used: false, propostas: 0, rescue: false, shield: false, discount: false, boost: false
       })),
       owners: {}, levels: {}, mortgages: {}, turn: 0, round: 1, phase: 'roll', dice: [1, 1], last: 0, doubles: 0, extra: false,
-      auction: null, offer: null, event: null, log: [], message: '', winner: null, lastMove: null, passos: [], obra: null, pagamento: null, refused: {},
+      auction: null, offer: null, event: null, log: [], message: '', winner: null, lastMove: null, passos: [], obra: null, pagamento: null, divida: null, refused: {},
       seed: Number.isInteger(seed) ? seed : Math.floor(Math.random() * 2 ** 31)
     };
     if (aj) s.ajustes = aj;
+    if (mode === 'turbo') s.players.forEach((p, i) => { p.pos = (i * VANTAGEM_TURBO.casas) % 40; p.cash += i * VANTAGEM_TURBO.dinheiro; });
     if (mode !== 'classic') s.players.forEach(p => comprarCarta(s, p));
     if (aj) dizer(s, 'Partida de teste com ajustes: ' + [aj.dinheiro && 'dinheiro inicial ' + fmt(aj.dinheiro), aj.rodadas && aj.rodadas + ' rodadas', aj.leilao && 'leilão a partir de ' + Math.round(aj.leilao * 100) + '%'].filter(Boolean).join(', ') + '.');
+    if (mode === 'turbo' && s.players.length > 1) dizer(s, 'Turbo: quem joga depois começa uma casa à frente e com ' + fmt(VANTAGEM_TURBO.dinheiro) + ' a mais por posição.');
     dizer(s, 'Bora simbora! É a vez de ' + s.players[0].name + '.');
     return s;
   }
 
   const Regras = {
     NOMES, PROPS, IDS, ESTAGIOS, CARTAS, FIANCA, DELEGACIA,
-    criarPartida, limparAjustes, PADRAO_TURBO: { dinheiro: DINHEIRO_DO_MODO.turbo, rodadas: LIMITE_RODADAS.turbo, leilao: 0.8 }, aplicarAcao, quemJoga, lanceMinimo, fmt, doGrupo, grupoDe,
+    criarPartida, limparAjustes, PADRAO_TURBO: { dinheiro: DINHEIRO_DO_MODO.turbo, rodadas: LIMITE_RODADAS.turbo, leilao: 0.8 }, VANTAGEM_TURBO, aplicarAcao, quemJoga, lanceMinimo, fmt, doGrupo, grupoDe,
     aluguel, patrimonio, completo, temGrupoTodo, negociavel, custoResgate,
     podeConstruir, podeVender, podeHipotecar, podeResgatar, motivoSemObra
   };

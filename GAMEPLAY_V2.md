@@ -131,6 +131,43 @@ Esta etapa não muda nenhuma regra; ela prepara a base para as outras.
 - **Jogada dos outros fica marcada:** a última casa onde cada robô ou amigo parou, e o que fez lá (comprou, construiu, pagou), fica destacada até você jogar. Em partidas de 8 no celular, dá para ver o que mudou enquanto você não olhava.
 - **Painel "Faltou dinheiro":** se faltar dinheiro, a pessoa escolhe o que vender ou hipotecar dentro do tempo. Se o tempo acabar, o motor decide como hoje.
 
+**Feito (Etapa 3):**
+- **Cronômetro (só no Turbo):**
+  - 20 s para jogar os dados, decidir a compra, decidir a obra, responder a uma proposta e pagar o que faltou; 12 s por lance de leilão.
+  - Quem conta o tempo é o anfitrião (ou o aparelho, na partida contra bots). Ele manda o tempo que falta para os convidados (mensagem `relogio`), e todos veem o mesmo número.
+  - Ao zerar, o anfitrião faz a ação segura: joga os dados, manda a leilão, desiste do lance, recusa a proposta, paga a dívida ou encerra o turno.
+  - Ficou no anfitrião, e não no motor, porque o motor não sabe que horas são. O estado salvo e as regras continuam iguais.
+  - Bots não têm cronômetro. Quem cai ainda passa para um bot depois de 25 s, mas o cronômetro de 20 s já resolve antes.
+- **Fim de turno automático (Turbo):** sem decisão pendente, o turno passa sozinho em 1,5 s (2,5 s quando houve pagamento, para dar tempo de ler o resumo). "Agora não" no painel de obra já encerra a jogada.
+- **"Faltou dinheiro" (Turbo, só pessoas):**
+  - O motor guarda `s.divida = {jogador, valor, credor, pagamento}` sem vender nada sozinho.
+  - Enquanto houver dívida, só valem hipotecar, vender obra e `pagarDivida`.
+  - Ao pagar (ou quando o tempo acaba), o motor cobra como sempre: vende e hipoteca o que faltar.
+  - Bots e os outros modos pagam na hora, como antes.
+- **Saldos contados:**
+  - o saldo do cartão anda em degraus até o valor novo, com `.saldo-delta` (+/−) ao lado;
+  - com movimento reduzido, vai direto ao valor final;
+  - o som fica para a V0.8 (locutor e efeitos sonoros).
+- **Moedas voando** (`.moeda-voando`):
+  - de quem paga para quem recebe: aluguel, compra, leilão, obra, taxa, Sorte e Revés;
+  - no 3D, a moeda vai até a casa no tabuleiro;
+  - com movimento reduzido, não voam.
+- **Última jogada dos adversários:**
+  - o cartão mostra "Última: casa · o que fez";
+  - a casa ganha `.ultima-jogada` no 2D e um anel na cor do jogador no 3D;
+  - as marcas somem quando você joga.
+- **Vantagem de quem começa (Turbo):** quem joga depois começa uma casa à frente e com R$ 50 mil a mais por posição. Antes de mudar a regra, testamos estas alternativas no simulador:
+
+  | Alternativa | 2 jog. | 4 jog. | 8 jog. |
+  |---|---|---|---|
+  | Sem compensação (1º jogador) | 55% | 30% | 17,5% |
+  | Dinheiro por posição (+R$ 100 mil) | 48% | 26% | 12,7%, mas o último fica com 8% |
+  | Começar uma casa à frente | 54% | 28% | 12% |
+  | **Uma casa à frente + R$ 50 mil por posição (adotada)** | **50,5%** | **27%** | **10,6% a 13,6%** |
+
+  Justo seria 50%, 25% e 12,5%. Com 6 ou mais jogadores, só dinheiro não resolve: quem joga por último encontra menos imóveis livres, e a casa à frente compensa isso. "Só leilão" continua abaixo do justo (36% com 2, 11% com 4, 0% com 8).
+- Testes: `testes/navegador/etapa3-turbo.js` (cronômetro, fim automático, dívida, moedas, saldos, marcas 2D/3D, movimento reduzido, Clássico sem cronômetro, anfitrião x convidado) e `testes/motor.js` (dívida e compensação).
+
 ### Etapa 4 · Condições alternativas de vitória (Turbo)
 
 Vence na hora quem conseguir uma destas condições:

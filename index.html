@@ -5,7 +5,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recife Milionário • V0.5</title>
 <!-- ?v=… muda a cada atualização: o celular nunca mistura a página nova com arquivos antigos guardados (cache) -->
-<link rel="stylesheet" href="css/estilo.css?v=0.7.3">
+<link rel="stylesheet" href="css/estilo.css?v=0.8.0">
+<!-- Estilo provisório da Etapa 3, só para funcionar. :where() não pesa nada: qualquer regra do css/estilo.css (GPT) vence. -->
+<style id="estilo-provisorio">
+:where(.relogio){display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+:where(.relogio-barra){display:inline-block;width:56px;height:6px;border-radius:3px;background:#ffffff33;overflow:hidden}
+:where(.relogio-progresso){display:block;height:100%;width:100%;background:#7ee08f;transform-origin:left}
+:where(.relogio[data-urgente="true"] .relogio-progresso){background:#ff7a6b}
+:where(.efeitos){position:fixed;inset:0;pointer-events:none;z-index:50}
+:where(.moeda-voando){position:fixed;left:0;top:0;display:flex;align-items:center;gap:3px;font-weight:800;font-size:14px;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap}
+:where(.saldo-delta){display:block;font-size:.8em;font-weight:800}
+:where(.saldo-delta[data-sentido="sobe"]){color:#7ee08f}
+:where(.saldo-delta[data-sentido="desce"]){color:#ff9c8f}
+:where(.player-ultima){display:block;font-size:.75em;opacity:.85}
+:where(.divida-opcoes){display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+:where(.tile.ultima-jogada){outline:3px solid var(--cor-jogador,#fff);outline-offset:-3px}
+</style>
 </head>
 <body>
 <div id="menu">
@@ -61,6 +76,8 @@
 </div>
 
 <main id="game" class="hidden">
+  <!-- Camada dos efeitos (moedas dos pagamentos): por cima de tudo, sem pegar toques -->
+  <div id="efeitos" class="efeitos" aria-hidden="true"></div>
   <header><b>RECIFE MILIONÁRIO</b><span id="round"></span><button id="visao3d" class="visao3d">Ver em 3D</button><button id="toMenu">Menu</button></header>
   <div class="layout">
     <section class="panel players" id="players"></section>
@@ -71,6 +88,11 @@
         <span id="vezCor" class="vez-cor"></span>
         <b id="vezNome" class="vez-nome"></b>
         <span id="destino" class="destino" data-estado=""></span>
+        <!-- Cronômetro do Turbo: o anfitrião conta, todos veem (data-fase, data-urgente, data-meu) -->
+        <span id="relogio" class="relogio hidden" role="timer" aria-live="off">
+          <span id="relogioTexto" class="relogio-texto"></span>
+          <span class="relogio-barra"><span id="relogioBarra" class="relogio-progresso"></span></span>
+        </span>
       </div>
       <div class="board-wrap"><div class="board" id="board"></div><div class="board3d hidden" id="board3d"></div></div>
       <!-- Painel de decisão: logo abaixo do tabuleiro, nunca por cima das casas -->
@@ -91,6 +113,13 @@
             <button id="pularObra" class="leiloar">Agora não</button>
           </div>
           <p id="obraStatus" class="decisao-status"></p>
+        </div>
+        <!-- Faltou dinheiro (Turbo): escolha o que hipotecar ou vender e pague -->
+        <div id="divida" class="hidden">
+          <div id="dividaInfo" class="decisao-info"></div>
+          <div id="dividaOpcoes" class="divida-opcoes"></div>
+          <div class="decisao-botoes"><button id="pagarDivida" class="verde">Pagar</button></div>
+          <p id="dividaStatus" class="decisao-status"></p>
         </div>
         <!-- Resumo do que aconteceu na casa: aluguel pago e para quem, taxa, Sorte/Revés -->
         <div id="resumoCasa" class="decisao-resumo hidden"></div>
@@ -119,7 +148,7 @@
         <p><b>Com amigos:</b> quem cria a sala é o anfitrião e precisa ficar com o jogo aberto. Se alguém cair, o jogo tenta reconectar sozinho; se demorar, um bot joga no lugar até a pessoa voltar.</p>
         <p><b>Negociação:</b> no seu turno, proponha trocas. Os bots também vão te fazer propostas quando precisarem de um imóvel seu.</p>
         <p><b>Falência:</b> se não conseguir pagar um jogador, seus imóveis vão para ele. Se a dívida for com o banco, os imóveis voltam a ficar livres. Nos modos Resenha e Caos, a primeira falência dá uma segunda chance de R$ 300.000.</p>
-        <p><b>Turbo Recife (novo):</b> 15 rodadas e R$ 1.500.000 para começar. Ao comprar um imóvel ou parar num imóvel seu, você pode construir ali mesmo, um nível por vez, sem precisar do bairro completo. Só o Complexo exige o bairro completo. No leilão, o lance inicial mínimo é 80% do preço.</p>
+        <p><b>Turbo Recife (novo):</b> 15 rodadas e R$ 1.500.000 para começar. Ao comprar um imóvel ou parar num imóvel seu, você pode construir ali mesmo, um nível por vez, sem precisar do bairro completo. Só o Complexo exige o bairro completo. No leilão, o lance inicial mínimo é 80% do preço. Quem joga depois começa uma casa à frente e com R$ 50.000 a mais por posição, para equilibrar a vantagem de quem começa. Cada decisão tem 20 segundos (lance de leilão: 12): se o tempo acabar, o jogo faz a escolha segura (joga os dados, manda a leilão, desiste do lance ou encerra o turno). Sem nada a decidir, o turno passa sozinho. Se faltar dinheiro para pagar, você escolhe o que hipotecar ou vender.</p>
         <p>Vence quem tiver o maior patrimônio ao fim das rodadas, ou o último que sobrar.</p>
       </details>
       <label>Velocidade dos bots <select id="speed"><option value="normal">Normal</option><option value="fast">Rápida</option></select></label>
@@ -128,10 +157,10 @@
 </main>
 <div id="aviso" class="hidden" role="alert"></div>
 
-<script src="js/vendor/peerjs.min.js?v=0.7.3"></script>
-<script src="js/regras.js?v=0.7.3"></script>
-<script src="js/bots.js?v=0.7.3"></script>
-<script src="js/rede.js?v=0.7.3"></script>
-<script src="js/interface.js?v=0.7.3"></script>
+<script src="js/vendor/peerjs.min.js?v=0.8.0"></script>
+<script src="js/regras.js?v=0.8.0"></script>
+<script src="js/bots.js?v=0.8.0"></script>
+<script src="js/rede.js?v=0.8.0"></script>
+<script src="js/interface.js?v=0.8.0"></script>
 </body>
 </html>

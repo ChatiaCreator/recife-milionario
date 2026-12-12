@@ -22,6 +22,7 @@ Para jogar, abra o `index.html` pelo GitHub Pages ou num servidor local. As imag
 | `testes/navegador/lote01-3d.js` | Teste no navegador: 36 combinações dos dados, partidas de 2 a 8 jogadores, peões no 3D |
 | `testes/navegador/camera-3d.js` | Teste no navegador da câmera dinâmica (Gameplay V2, Etapa 1) |
 | `testes/navegador/turbo-obra.js` | Teste no navegador do modo Turbo Recife: construir ao parar no próprio imóvel e resumo do aluguel (Gameplay V2, Etapa 2) |
+| `testes/navegador/etapa3-turbo.js` | Teste no navegador da Etapa 3: cronômetro, fim de turno automático, "Faltou dinheiro", saldos e moedas, últimas jogadas e sala com anfitrião e convidado |
 | `testes/motor.js` | Roteiro de movimentos e prova de que as regras não mudaram (compara com o motor antigo) |
 | `testes/simular.js` | Simula centenas de partidas para testar regras e balanceamento |
 | `GAMEPLAY_V2.md` | Plano da Gameplay V2, em etapas |
