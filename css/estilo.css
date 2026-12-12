@@ -322,3 +322,32 @@ header b{color:#fff;text-shadow:0 2px 2px #001a2a;font-weight:900}
 .mapa-jogo .gaveta #log{max-height:none;font-size:12px;line-height:1.45}
 @media(max-width:700px){.mapa-jogo .barra-gaveta{flex-direction:column;gap:2px;line-height:1.15}.mapa-jogo .barra-gaveta::before{width:22px;height:22px}}
 @media(max-height:500px) and (orientation:landscape){.mapa-jogo .barra-gaveta{flex-direction:column;gap:2px}.mapa-jogo .barra-gaveta::before{width:20px;height:20px}}
+
+/* Desktop First / M3: acabamento imobiliário sobre a estrutura atual.
+   Sem alterar a posição da janela, IDs, botões ou decisões do motor. */
+@media(min-width:1024px) and (min-height:550px){
+ #game.mapa-jogo #fichaCasa{border:1px solid #d4a43e;padding:12px}
+ #game.mapa-jogo #fichaCasa #detail{display:grid;gap:6px;margin:0;padding:10px;background:linear-gradient(145deg,#fff8e5,#e9d6af);border:1px solid #c9a460;border-radius:11px;color:#102f43;line-height:1.45;box-shadow:inset 0 1px #fff}
+ #game.mapa-jogo #fichaCasa #detail .property-art{display:block;width:100%;height:auto;aspect-ratio:16/10;max-height:150px;object-fit:cover;object-position:center;border:1px solid #b89753;border-radius:8px;margin:0 0 3px}
+ #game.mapa-jogo #fichaCasa #detail > b{font-size:clamp(17px,1.5vw,22px);line-height:1.15;color:#12354a;font-weight:900;overflow-wrap:anywhere;padding-bottom:7px;border-bottom:1px solid #bca476}
+ #game.mapa-jogo #fichaCasa #detail > div{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+ #game.mapa-jogo #fichaCasa #detail > div:first-of-type{color:#17482e;font-size:16px;font-weight:850;font-variant-numeric:tabular-nums;background:#fbf5e4;border:1px solid #d0b782;border-radius:8px;padding:6px 8px}
+ #game.mapa-jogo #fichaCasa #detail > div:not(:first-of-type){padding-bottom:5px;border-bottom:1px solid #bca47655}
+ #game.mapa-jogo #fichaCasa #detail > div:last-child{border-bottom:0;padding-bottom:0}
+ #game.mapa-jogo #fichaCasa #fecharFicha{position:relative;z-index:1;margin:0 0 5px 5px}
+ #game.mapa-jogo #purchaseInfo{display:grid;gap:6px;min-width:0}
+ #game.mapa-jogo #purchaseInfo img{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:16/10;max-height:140px;object-fit:cover;border:1px solid #e0be71;border-radius:9px;margin:0}
+ #game.mapa-jogo #purchaseInfo .decisao-casa{font-size:clamp(17px,1.5vw,22px);font-weight:900;line-height:1.2;color:#ffe5a1;overflow-wrap:anywhere}
+ #game.mapa-jogo #purchaseInfo .decisao-preco{font-size:17px;font-weight:900;color:#ffedbc;background:#071f34;padding:7px 9px;border:1px solid #b99a5f;border-radius:8px;font-variant-numeric:tabular-nums}
+ #game.mapa-jogo #purchaseInfo .decisao-aluguel{font-size:13px;font-weight:750;color:#b7efce}
+ #game.mapa-jogo #purchaseInfo .decisao-saldo{font-size:12px;color:#d9e9f5}
+ #game.mapa-jogo #purchaseInfo p{margin:0;line-height:1.35;overflow-wrap:anywhere}
+ #game.mapa-jogo #purchase .decisao-botoes{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+ #game.mapa-jogo #purchase .decisao-botoes button{flex:1 1 100px;min-height:44px;white-space:normal}
+ #game.mapa-jogo #buy:not(:disabled){background:linear-gradient(#69c982,#237b49);color:#fff;border:1px solid #b7eac7}
+ #game.mapa-jogo #leiloar:not(:disabled){background:linear-gradient(#427b98,#143d58);color:#fff;border:1px solid #93b6c6}
+}
+@media(min-width:1440px) and (min-height:750px){
+ #game.mapa-jogo #fichaCasa #detail .property-art,#game.mapa-jogo #purchaseInfo img{max-height:180px}
+ #game.mapa-jogo #fichaCasa #detail > div{font-size:14px}
+}
