@@ -1,0 +1,12 @@
+# Checklist de entrega
+- [ ] Main/PRs consultados, papel e escopo registrados.
+- [ ] Referência oficial disponível ou ausência explicitada.
+- [ ] Arquivos individuais com nomenclatura e origem/licença registradas.
+- [ ] Imagens conferidas em tamanho real; GLB inspecionado e validado; pivô e escala corretos.
+- [ ] Sem Base64 novo, segredos, alteração indevida de HTML/JS/CSS.
+- [ ] 360/390/430 px retrato e paisagem, 1280/1920 desktop; 2/4/6/8 jogadores; 2D e 3D.
+- [ ] Jogar dados visível; casa ativa e peão sem oclusão; foco e movimento reduzido.
+- [ ] Performance medida e ambiente indicado; metas 30 FPS mobile, 60 desktop.
+- [ ] Testes existentes relevantes: motor, camera-3d, construcoes-3d, lote01-3d, fluxo-jogada, turbo-obra, etapa3-turbo; mapa-experiencia quando disponível.
+- [ ] Cache ?v= atualizado pelo agente de integração antes da publicação.
+- [ ] PR com resultados e bloqueios; manifesto atualizado. Não marcar check sem evidência.
