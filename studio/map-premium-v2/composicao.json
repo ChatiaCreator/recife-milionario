@@ -21,10 +21,10 @@
   "logo": {
     "center": [
       -0.25,
-      1.4
+      1.65
     ],
-    "width": 1.57,
-    "depth": 0.58,
+    "width": 1.65,
+    "depth": 1,
     "apply": "logo.webp com alpha preservado em plano separado, acima do piso, sem alterar pista"
   },
   "dice": {
@@ -112,20 +112,20 @@
     },
     {
       "id": "coqueiro",
-      "x": -4.08,
-      "z": -4.02,
+      "x": -3.88,
+      "z": -3.98,
       "maxHeight": 1.05,
-      "maxWidth": 0.65,
-      "maxDepth": 0.65,
+      "maxWidth": 0.62,
+      "maxDepth": 0.62,
       "rotation": 0
     },
     {
       "id": "coqueiro",
-      "x": 4.05,
-      "z": -4.02,
+      "x": 3.88,
+      "z": -3.98,
       "maxHeight": 1.05,
-      "maxWidth": 0.65,
-      "maxDepth": 0.65,
+      "maxWidth": 0.62,
+      "maxDepth": 0.62,
       "rotation": 1.3
     },
     {
@@ -148,40 +148,40 @@
     },
     {
       "id": "poste",
-      "x": -3.65,
+      "x": -3.45,
       "z": 0.7,
-      "maxHeight": 0.65,
-      "maxWidth": 0.22,
-      "maxDepth": 0.22,
+      "maxHeight": 0.8,
+      "maxWidth": 0.28,
+      "maxDepth": 0.28,
       "rotation": 0
     },
     {
       "id": "poste",
       "x": -0.8,
-      "z": 0.95,
-      "maxHeight": 0.65,
-      "maxWidth": 0.22,
-      "maxDepth": 0.22,
+      "z": 0.86,
+      "maxHeight": 0.8,
+      "maxWidth": 0.28,
+      "maxDepth": 0.28,
       "rotation": 0
     },
     {
       "id": "banco",
       "x": -2.65,
       "z": 3.95,
-      "maxHeight": 0.3,
-      "maxWidth": 0.65,
-      "maxDepth": 0.3,
+      "maxHeight": 0.38,
+      "maxWidth": 0.78,
+      "maxDepth": 0.35,
       "rotation": 0
     },
     {
       "id": "vaso",
       "x": -0.8,
       "z": 3.95,
-      "maxHeight": 0.3,
-      "maxWidth": 0.3,
-      "maxDepth": 0.3,
+      "maxHeight": 0.4,
+      "maxWidth": 0.4,
+      "maxDepth": 0.4,
       "rotation": 0
     }
   ],
-  "status": "proposta de composição; posições precisam ser verificadas em runtime contra construções da pista e trajetória dos dados"
+  "status": "Refino V2.1: placa ampliada, decoração legível e coqueiros recuados. Volumes verificados estaticamente; validação em jogo pendente."
 }
