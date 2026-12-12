@@ -780,7 +780,7 @@
     const bots = +$('lobbyBots').value, humanos = sala.lobby.length;
     if (humanos + bots < 2) { avisar('Espere um amigo entrar ou adicione um bot.'); return; }
     const jogadores = [...sala.lobby.map(j => ({ name: j.nome, isBot: false })), ...Array.from({ length: bots }, (_, i) => ({ name: 'Bot ' + (i + 1), isBot: true }))];
-    S = R.criarPartida({ jogadores, mode: $('lobbyModo').value });
+    S = R.criarPartida({ jogadores, mode: $('lobbyModo').value, ajustes: ajustesDeTeste() });
     sala.presenca = jogadores.map((j, i) => j.isBot || i === 0 || !!sala.conns[i]);
     abrirJogo();
   }
@@ -883,7 +883,7 @@
     const n = +$('count').value;
     const jogadores = Array.from({ length: n }, (_, i) => i === 0 ? { name: nome, isBot: false } : { name: 'Bot ' + i, isBot: true });
     EU = 0; sala = null;
-    S = R.criarPartida({ jogadores, mode: $('mode').value });
+    S = R.criarPartida({ jogadores, mode: $('mode').value, ajustes: ajustesDeTeste() });
     abrirJogo();
   }
 
@@ -904,6 +904,31 @@
   if (codigoUrl.length === 5) { $('codigoSala').value = codigoUrl; $('convite').textContent = '🎉 Você foi convidado para a sala ' + codigoUrl + '! Digite seu nome e toque em Entrar.'; $('convite').classList.remove('hidden'); }
 
   $('start').onclick = comecar;
+
+  // ---------- Ajustes de teste (Turbo) ----------
+  // Painel escondido para balancear o Turbo jogando: abra o jogo com ?ajustes no endereço.
+  // Fica guardado neste aparelho; numa sala, valem os ajustes de quem cria a sala.
+  const CHAVE_AJUSTES = 'recife-ajustes';
+  const painelAjustes = /[?&#]ajustes\b/.test(location.search + location.hash);
+  function lerAjustes() { try { return JSON.parse(localStorage.getItem(CHAVE_AJUSTES)) || null; } catch (e) { return null; } }
+  function ajustesDeTeste() { return painelAjustes ? lerAjustes() : null; }
+  function mostrarAjustes() {
+    const a = Object.assign({}, R.PADRAO_TURBO, lerAjustes() || {});
+    $('ajDinheiro').value = a.dinheiro; $('ajRodadas').value = a.rodadas; $('ajLeilao').value = Math.round(a.leilao * 100);
+    $('ajDinheiroVer').textContent = R.fmt(a.dinheiro); $('ajRodadasVer').textContent = a.rodadas; $('ajLeilaoVer').textContent = Math.round(a.leilao * 100) + '%';
+  }
+  function guardarAjustes() {
+    const a = { dinheiro: +$('ajDinheiro').value, rodadas: +$('ajRodadas').value, leilao: +$('ajLeilao').value / 100 }, p = R.PADRAO_TURBO;
+    if (a.dinheiro === p.dinheiro && a.rodadas === p.rodadas && a.leilao === p.leilao) localStorage.removeItem(CHAVE_AJUSTES);
+    else localStorage.setItem(CHAVE_AJUSTES, JSON.stringify(a));
+    mostrarAjustes();
+  }
+  if (painelAjustes) {
+    $('ajustes').classList.remove('hidden');
+    ['ajDinheiro', 'ajRodadas', 'ajLeilao'].forEach(id => { $(id).oninput = guardarAjustes; });
+    $('ajPadrao').onclick = () => { localStorage.removeItem(CHAVE_AJUSTES); mostrarAjustes(); };
+    mostrarAjustes();
+  }
   $('resume').onclick = () => {
     const s = lerSave(); if (!s) { avisar('Não foi possível recuperar a partida.'); return; }
     S = s.estado;

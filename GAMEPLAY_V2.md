@@ -55,6 +55,8 @@ Não copiamos dele visual, código, personagens, nomes, mapas, sons nem nenhum o
 
 Os números são o ponto de partida. Cada um será ajustado com o simulador (`testes/simular.js`) antes de virar regra. Meta: uma partida de 4 jogadores em 15 a 25 minutos, sem uma estratégia dominante.
 
+**Ideias aproveitadas de outros projetos:** o dinheiro contado na tela, a jogada dos outros marcada, o fim de partida no tabuleiro e o painel de ajustes vieram das notas de "sensação de jogo de tabuleiro" do modelo aberto Claude Code Game Studios (licença MIT). Só aproveitamos as ideias, sem código.
+
 ## 3. Etapas
 
 Cada etapa é independente, tem teste próprio e vira um PR separado. Uma etapa só começa depois que a anterior estiver estável e aprovada.
@@ -113,6 +115,11 @@ Esta etapa não muda nenhuma regra; ela prepara a base para as outras.
 - Clássico, Resenha e Caos: regras idênticas, provado em 360 partidas (`testes/motor.js`). O painel de obra também aparece nesses modos, mas só com o bairro completo, como antes.
 - Balanceamento (simulador, 800 partidas): "só leilão" fica abaixo do justo com 4 ou mais jogadores (14% contra 25% com 4). Com 2 jogadores, o primeiro a jogar vence 58%. A vantagem de quem começa fica para ajustar na Etapa 3 (cronômetro e fim de turno).
 - Teste no navegador: `testes/navegador/turbo-obra.js`.
+- **Painel de ajustes de teste:** abra o jogo com `?ajustes` no fim do endereço (por exemplo `https://chatiacreator.github.io/recife-milionario/?ajustes`). Aparecem controles para o dinheiro inicial, as rodadas e o lance mínimo do leilão do Turbo.
+  - Os valores ficam guardados no aparelho e só valem no Turbo e com o `?ajustes` no endereço. Numa sala, valem os de quem cria.
+  - A partida avisa no histórico que é de teste.
+  - O simulador aceita os mesmos números: `AJUSTES='{"leilao":0.7}' node testes/simular.js 400 4`.
+  - Serve para achar bons números jogando. Um número só vira regra depois de passar no simulador.
 
 ### Etapa 3 · Cronômetro de turno e pagamentos automáticos
 
@@ -120,6 +127,8 @@ Esta etapa não muda nenhuma regra; ela prepara a base para as outras.
   - Fica unificado com a espera de 25 s por desconectado.
 - **Encerrar turno automático** quando não houver nada a decidir.
 - **Pagamentos e recebimentos** animados: a moeda sai de um jogador e vai para o outro.
+- **Dinheiro contado na tela:** o saldo sobe ou desce aos poucos, em degraus, com um som que fica mais agudo a cada degrau. Quem joga acompanha o valor se formando. Com movimento reduzido, mostra direto o valor final.
+- **Jogada dos outros fica marcada:** a última casa onde cada robô ou amigo parou, e o que fez lá (comprou, construiu, pagou), fica destacada até você jogar. Em partidas de 8 no celular, dá para ver o que mudou enquanto você não olhava.
 - **Painel "Faltou dinheiro":** se faltar dinheiro, a pessoa escolhe o que vender ou hipotecar dentro do tempo. Se o tempo acabar, o motor decide como hoje.
 
 ### Etapa 4 · Condições alternativas de vitória (Turbo)
@@ -130,6 +139,14 @@ Vence na hora quem conseguir uma destas condições:
 3. **Senhor dos transportes:** Metrô, Terminal, Aeroporto e Porto, mais um bairro completo.
 
 Se ninguém conseguir até o fim, vence o maior patrimônio, como hoje.
+
+**Fim de partida no tabuleiro:**
+- os imóveis do vencedor acendem;
+- o peão comemora;
+- toca uma musiquinha curta;
+- "Jogar de novo" aparece com um toque, com o mesmo modo e os mesmos jogadores.
+
+A tela de resultado continua existindo, mas vem depois.
 - **Na tela:** um aviso aparece quando alguém está a um imóvel de vencer.
 - **Bots:** passam a considerar essas metas ao comprar e negociar.
 - **Simulador:** confere que as vitórias alternativas acontecem em 30% a 50% das partidas.

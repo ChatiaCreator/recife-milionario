@@ -19,19 +19,21 @@ async function abrir(browser, modo) {
   await page.waitForFunction(() => window.__jogo.vista3d() && window.__jogo.vista3d().modelosCarregados().includes('foliao'), null, { timeout: 60000 });
   return { ctx, page };
 }
-// Espera a vez da Ana para rolar (recusa propostas e sai de leilões dos robôs)
-const minhaVez = page => page.waitForFunction(() => {
+// Espera a vez da Ana para rolar (recusa propostas, sai de leilões dos robôs e encerra o turno
+// se uma carta fez a Ana perder a vez)
+const minhaVez = async page => { const n0 = await page.evaluate(() => window.__jogo.estado().n || 0); return page.waitForFunction(n0 => {
   const s = window.__jogo.estado(), eu = window.__jogo.eu();
   if (s.offer && s.offer.to === eu) window.__jogo.enviar({ type: 'respond', player: eu, accept: false });
   else if (s.auction && s.auction.next === eu) window.__jogo.enviar({ type: 'fold', player: eu });
+  else if (s.turn === eu && s.phase === 'end' && (s.n || 0) > n0 && s.log[0] === s.players[eu].name + ' perdeu o turno.') window.__jogo.enviar({ type: 'endTurn', player: eu });
   return s.turn === eu && s.phase === 'roll' && !document.getElementById('roll').disabled;
-}, null, { timeout: 90000 });
+}, n0, { timeout: 90000 }); };
 // Monta o cenário: Ana na casa 0, sem preso, com dinheiro; donos e níveis dados
 const montar = (page, donos, niveis = {}, cash = 5000) => page.evaluate(([d, n, c]) => {
   const s = window.__jogo.estado();
   s.owners = {}; s.levels = {}; s.mortgages = {};
   Object.assign(s.owners, d); Object.assign(s.levels, n);
-  s.players.forEach(p => { p.preso = false; });
+  s.players.forEach(p => { p.preso = false; p.skip = 0; });
   s.players[0].pos = 0; s.players[0].cash = c; s.doubles = 0;
   window.__jogo.redesenhar();
 }, [donos, niveis, cash]);
@@ -117,6 +119,25 @@ const encerrar = page => page.evaluate(() => window.__jogo.enviar({ type: 'endTu
     await page.click('#construirAqui');
     await page.waitForFunction(() => (window.__jogo.estado().levels[3] || 0) === 1, null, { timeout: 5000 }).catch(() => {});
     ok((await page.evaluate(() => window.__jogo.estado().levels[3])) === 1, 'constrói pelo painel no Clássico também');
+    await ctx.close();
+  }
+
+  console.log('3) Painel de ajustes de teste (?ajustes)');
+  {
+    const ctx = await browser.newContext(devices['iPhone 13']), page = await ctx.newPage();
+    page.on('pageerror', e => erros.push('ajustes: ' + e.message));
+    await page.goto(URL);
+    ok(await page.evaluate(() => document.getElementById('ajustes').classList.contains('hidden')), 'sem ?ajustes o painel fica escondido');
+    await page.goto(URL + (URL.includes('?') ? '&' : '?') + 'ajustes');
+    ok(await page.isVisible('#ajustes'), 'com ?ajustes o painel aparece');
+    await page.fill('#ajDinheiro', '1000'); await page.fill('#ajRodadas', '8'); await page.fill('#ajLeilao', '70');
+    ok((await page.textContent('#ajLeilaoVer')) === '70%', 'mostra o valor escolhido');
+    await page.fill('#name', 'Ana'); await page.selectOption('#mode', 'turbo'); await page.click('#start');
+    await page.waitForFunction(() => window.__jogo && window.__jogo.estado() && window.__jogo.estado().players);
+    const s = await page.evaluate(() => { const s = window.__jogo.estado(); return { limit: s.limit, cash: s.players[0].cash, aj: s.ajustes }; });
+    ok(s.limit === 8 && s.cash === 1000 && s.aj && s.aj.leilao === 0.7, 'a partida Turbo usa os ajustes (' + JSON.stringify(s.aj) + ')');
+    await page.goto(URL); await page.fill('#name', 'Ana'); await page.selectOption('#mode', 'turbo'); await page.click('#start');
+    await page.waitForFunction(() => window.__jogo && window.__jogo.estado() && window.__jogo.estado().limit === 15 && !window.__jogo.estado().ajustes, null, { timeout: 10000 }).then(() => ok(true, 'sem ?ajustes, o jogo normal ignora o que ficou guardado'), () => ok(false, 'sem ?ajustes, o jogo normal ignora o que ficou guardado'));
     await ctx.close();
   }
 

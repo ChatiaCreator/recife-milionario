@@ -347,7 +347,7 @@
       // Quem recusou a compra fica de fora do leilão (senão recusar para pagar mais barato vira truque)
       const out = s.players.map((p, j) => p.dead || j === s.turn);
       // Lance inicial mínimo: metade do preço; no Turbo, 80% (com pouco dinheiro na mesa, recusar para arrematar barato compensava)
-      const piso = s.mode === 'turbo' ? 0.8 : 0.5;
+      const piso = s.mode === 'turbo' ? (s.ajustes && s.ajustes.leilao) || 0.8 : 0.5;
       s.auction = { tile, bid: 0, min: Math.ceil(PROPS[tile].price * piso / 10) * 10, winner: -1, out, next: (s.turn + 1) % s.players.length };
       dizer(s, NOMES[tile] + ' foi a leilão! Lance inicial mínimo: ' + fmt(s.auction.min) + '.');
       proximoLance(s);
@@ -479,25 +479,39 @@
     return { ok: true, estado: s };
   }
 
-  function criarPartida({ jogadores, mode = 'resenha', seed }) {
+  // Ajustes de teste (painel escondido, só no Turbo): dinheiro inicial, rodadas e lance mínimo do leilão (0,5 a 1)
+  function limparAjustes(a) {
+    if (!a || typeof a !== 'object') return null;
+    const num = (v, min, max) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(min, +v)) : undefined;
+    const r = { dinheiro: num(a.dinheiro, 100, 10000), rodadas: num(a.rodadas, 3, 60), leilao: num(a.leilao, 0.1, 1) };
+    if (r.dinheiro !== undefined) r.dinheiro = Math.round(r.dinheiro / 10) * 10;
+    if (r.rodadas !== undefined) r.rodadas = Math.round(r.rodadas);
+    Object.keys(r).forEach(k => r[k] === undefined && delete r[k]);
+    return Object.keys(r).length ? r : null;
+  }
+
+  function criarPartida({ jogadores, mode = 'resenha', seed, ajustes }) {
+    const aj = mode === 'turbo' ? limparAjustes(ajustes) : null;
     const s = {
-      versao: '0.5', mode, limit: LIMITE_RODADAS[mode] || 25,
+      versao: '0.5', mode, limit: (aj && aj.rodadas) || LIMITE_RODADAS[mode] || 25,
       players: jogadores.map((j, i) => ({
-        id: i, name: j.name, isBot: !!j.isBot, cash: DINHEIRO_DO_MODO[mode] || DINHEIRO_INICIAL, pos: 0, dead: false, skip: 0,
+        id: i, name: j.name, isBot: !!j.isBot, cash: (aj && aj.dinheiro) || DINHEIRO_DO_MODO[mode] || DINHEIRO_INICIAL, pos: 0, dead: false, skip: 0,
         preso: false, tentativas: 0, hand: [], used: false, propostas: 0, rescue: false, shield: false, discount: false, boost: false
       })),
       owners: {}, levels: {}, mortgages: {}, turn: 0, round: 1, phase: 'roll', dice: [1, 1], last: 0, doubles: 0, extra: false,
       auction: null, offer: null, event: null, log: [], message: '', winner: null, lastMove: null, passos: [], obra: null, pagamento: null, refused: {},
       seed: Number.isInteger(seed) ? seed : Math.floor(Math.random() * 2 ** 31)
     };
+    if (aj) s.ajustes = aj;
     if (mode !== 'classic') s.players.forEach(p => comprarCarta(s, p));
+    if (aj) dizer(s, 'Partida de teste com ajustes: ' + [aj.dinheiro && 'dinheiro inicial ' + fmt(aj.dinheiro), aj.rodadas && aj.rodadas + ' rodadas', aj.leilao && 'leilão a partir de ' + Math.round(aj.leilao * 100) + '%'].filter(Boolean).join(', ') + '.');
     dizer(s, 'Bora simbora! É a vez de ' + s.players[0].name + '.');
     return s;
   }
 
   const Regras = {
     NOMES, PROPS, IDS, ESTAGIOS, CARTAS, FIANCA, DELEGACIA,
-    criarPartida, aplicarAcao, quemJoga, lanceMinimo, fmt, doGrupo, grupoDe,
+    criarPartida, limparAjustes, PADRAO_TURBO: { dinheiro: DINHEIRO_DO_MODO.turbo, rodadas: LIMITE_RODADAS.turbo, leilao: 0.8 }, aplicarAcao, quemJoga, lanceMinimo, fmt, doGrupo, grupoDe,
     aluguel, patrimonio, completo, temGrupoTodo, negociavel, custoResgate,
     podeConstruir, podeVender, podeHipotecar, podeResgatar, motivoSemObra
   };

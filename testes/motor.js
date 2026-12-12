@@ -79,6 +79,18 @@ conferir('Turbo: 15 rodadas e R$ 1.500 mil para começar', () => {
   assert.ok(s.players.every(p => p.hand.length === 1));   // cartas como na Resenha
 });
 
+conferir('Turbo: ajustes de teste mudam dinheiro, rodadas e leilão; nos outros modos são ignorados', () => {
+  const jogadores = [{ name: 'A' }, { name: 'B' }];
+  let s = R.criarPartida({ jogadores, mode: 'turbo', seed: 7, ajustes: { dinheiro: 1200, rodadas: 10, leilao: 0.7 } });
+  assert.strictEqual(s.limit, 10); assert.strictEqual(s.players[1].cash, 1200);
+  s.players[0].pos = 0; s = agir(s, { type: 'roll', player: 0, dice: [1, 2] }); s = agir(s, { type: 'auction', player: 0 });
+  assert.strictEqual(s.auction.min, Math.ceil(R.PROPS[3].price * 0.7 / 10) * 10);
+  const c = R.criarPartida({ jogadores, mode: 'classic', seed: 7, ajustes: { dinheiro: 1200, rodadas: 10 } });
+  assert.strictEqual(c.limit, 40); assert.ok(!('ajustes' in c));
+  assert.strictEqual(R.limparAjustes({ dinheiro: 'abc', leilao: 9 }).leilao, 1);
+  assert.strictEqual(R.limparAjustes({}), null);
+});
+
 conferir('Turbo: ao parar no próprio imóvel, pode construir um nível ali, sem bairro completo', () => {
   let s = nova(2, 'turbo'); s.owners[3] = 0;               // Jordão (grupo com Ibura, que está livre)
   s = agir(s, { type: 'roll', player: 0, dice: [1, 2] });

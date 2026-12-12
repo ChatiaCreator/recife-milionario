@@ -30,6 +30,7 @@ Regras do combinado:
 - `testes/navegador/turbo-obra.js`: Turbo Recife (construir ao parar no próprio imóvel, "Agora não", Complexo exige bairro, resumo do aluguel, construção subindo no 3D) e painel de obra no Clássico. Rode após mexer em construção, pagamentos ou painel de decisão.
 - Meshy AI: a chave NUNCA vai para o repositório. Registre cada modelo gerado (triângulos, tamanho, créditos, id da tarefa) em `models/LEIA-ME.md`.
 - `testes/simular.js`: `node testes/simular.js 200 4` simula partidas. Rode após mudar regras ou bots; a estratégia "só leilão" não pode vencer mais que o justo.
+- Ajustes de teste do Turbo: `?ajustes` no endereço mostra o painel (dinheiro inicial, rodadas, leilão), guardado em `localStorage` 'recife-ajustes' e copiado para `s.ajustes`. No simulador, use `AJUSTES='{"leilao":0.7}'`. Os outros modos ignoram esses ajustes.
 
 ## Gameplay V2
 

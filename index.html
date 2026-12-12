@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recife Milionário • V0.5</title>
 <!-- ?v=… muda a cada atualização: o celular nunca mistura a página nova com arquivos antigos guardados (cache) -->
-<link rel="stylesheet" href="css/estilo.css?v=0.7.2">
+<link rel="stylesheet" href="css/estilo.css?v=0.7.3">
 </head>
 <body>
 <div id="menu">
@@ -35,6 +35,13 @@
       <option value="chaos">Caos Recifense (15 rodadas)</option>
       <option value="turbo">Turbo Recife · novo (15 rodadas)</option>
     </select>
+    <div id="ajustes" class="hidden">
+      <p class="ajustes-titulo"><strong>Ajustes de teste</strong> · valem só no Turbo Recife, neste aparelho</p>
+      <label class="ajuste">Dinheiro inicial: <output id="ajDinheiroVer"></output> <input type="range" id="ajDinheiro" min="500" max="3000" step="100"></label>
+      <label class="ajuste">Rodadas: <output id="ajRodadasVer"></output> <input type="range" id="ajRodadas" min="5" max="40" step="1"></label>
+      <label class="ajuste">Lance mínimo do leilão: <output id="ajLeilaoVer"></output> <input type="range" id="ajLeilao" min="50" max="100" step="5"></label>
+      <button id="ajPadrao" type="button" class="leiloar">Voltar ao padrão</button>
+    </div>
     <button id="start">JOGAR CONTRA OS BOTS</button>
     <p>Dinheiro fictício • Sem minigames</p>
   </div>
@@ -121,10 +128,10 @@
 </main>
 <div id="aviso" class="hidden" role="alert"></div>
 
-<script src="js/vendor/peerjs.min.js?v=0.7.2"></script>
-<script src="js/regras.js?v=0.7.2"></script>
-<script src="js/bots.js?v=0.7.2"></script>
-<script src="js/rede.js?v=0.7.2"></script>
-<script src="js/interface.js?v=0.7.2"></script>
+<script src="js/vendor/peerjs.min.js?v=0.7.3"></script>
+<script src="js/regras.js?v=0.7.3"></script>
+<script src="js/bots.js?v=0.7.3"></script>
+<script src="js/rede.js?v=0.7.3"></script>
+<script src="js/interface.js?v=0.7.3"></script>
 </body>
 </html>
