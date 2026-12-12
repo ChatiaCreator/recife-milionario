@@ -86,8 +86,19 @@ export async function criar(container, op) {
   // Celular: câmera mais de cima (tabuleiro menos "deitado", casas maiores na tela)
   camera.position.set(0, 12.2, leve ? 5.4 : 8.4);
 
-  cena.add(new THREE.HemisphereLight(0xfff6e0, 0x284860, 1.6));
-  const sol = new THREE.DirectionalLight(0xffffff, 2.2);
+  // MAP PREMIUM V2 (?mapapremium): luz, tom e câmera para comparação A/B (proposta do GPT em
+  // studio/map-premium-v2/INTEGRACAO.md). Sem o modo, nada disso muda.
+  const PREMIUM = op.cenario === 'premium';
+  const AJ = PREMIUM ? { luz: op.luz === 'atual' ? 'atual' : 'quente', tom: ['aces', 'neutro'].includes(op.tom) ? op.tom : 'nenhum', exposicao: op.exposicao > 0 ? Math.min(op.exposicao, 3) : 1, camera: op.camera >= 10 && op.camera <= 60 ? op.camera : null } : null;
+  if (PREMIUM && AJ.tom !== 'nenhum') {
+    renderer.toneMapping = AJ.tom === 'aces' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = AJ.exposicao;
+  }
+  // Câmera da visão geral: ângulo a partir da vertical (hoje ~33° no computador e ~22° no celular)
+  if (PREMIUM && AJ.camera) camera.position.set(0, 12.2, 0.45 + 12.2 * Math.tan(AJ.camera * Math.PI / 180));
+  const quente = PREMIUM && AJ.luz === 'quente';
+  cena.add(quente ? new THREE.HemisphereLight(0xd9efff, 0x526775, 1.15) : new THREE.HemisphereLight(0xfff6e0, 0x284860, 1.6));
+  const sol = new THREE.DirectionalLight(quente ? 0xfff1dc : 0xffffff, quente ? 2.4 : 2.2);
   sol.position.set(-6, 14, 8); sol.castShadow = true;
   sol.shadow.mapSize.set(1024, 1024);
   Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
@@ -117,7 +128,7 @@ export async function criar(container, op) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
     m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.002, (z0 + z1) / 2); m.receiveShadow = true;
     cena.add(m);
-    return { tela, ctx: tela.getContext('2d'), tex, x0, z0, ppu };
+    return { tela, ctx: tela.getContext('2d'), tex, x0, z0, ppu, malha: m };
   }
   const PPU_FAIXA = Math.min(360, Math.floor(renderer.capabilities.maxTextureSize / LADO));
   const B = LADO / 2, I = 4.5;   // borda externa e borda interna da fileira de casas
@@ -450,13 +461,81 @@ export async function criar(container, op) {
     return partes;
   }
 
+  // Peças do miolo: carrega cada modelo uma vez (o primeiro arquivo que existir da lista), junta por
+  // material e desenha as repetições como instâncias. lugar = {id, x, z, giro (número ou null = deitar o
+  // lado comprido na direção da maior medida), alt, larg, fundo (opcional), sombra}.
+  // Com `contato`, uma sombra redonda sob cada peça, todas numa malha só (celular, sem sombra projetada).
+  function colocarPecas(grupo, lugares, arquivos, contato) {
+    const porId = new Map();
+    lugares.forEach((l, k) => { l.k = k; if (!porId.has(l.id)) porId.set(l.id, []); porId.get(l.id).push(l); });
+    let sombras = null;
+    if (contato) {
+      sombras = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), matSombra, lugares.length);
+      const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+      for (let k = 0; k < lugares.length; k++) sombras.setMatrixAt(k, zero);
+      sombras.frustumCulled = false; sombras.name = 'sombras-contato'; grupo.add(sombras);
+    }
+    const primeiro = async urls => { for (const u of urls) { try { return { cena: (await carregador.loadAsync(u)).scene, url: u }; } catch (e) { } } return null; };
+    porId.forEach((ls, id) => primeiro(arquivos(id)).then(achou => {
+      if (!vivo) return;
+      const partes = achou ? juntarPorMaterial(achou.cena) : [];
+      if (!partes.length) { cenarioInfo.falhas.push(id); return; }
+      const caixa = new THREE.Box3();
+      partes.forEach(pt => { pt.geo.computeBoundingBox(); caixa.union(pt.geo.boundingBox); });
+      const tam = caixa.getSize(new THREE.Vector3()), c = caixa.getCenter(new THREE.Vector3());
+      const ajuste = new THREE.Matrix4().makeTranslation(-c.x, -caixa.min.y, -c.z);
+      const matrizes = ls.map(l => {
+        const giro = typeof l.giro === 'number' ? l.giro : ((tam.x >= tam.z) === (l.larg >= (l.fundo || l.larg)) ? 0 : Math.PI / 2);
+        const co = Math.abs(Math.cos(giro)), si = Math.abs(Math.sin(giro));
+        const w = co * tam.x + si * tam.z, d = si * tam.x + co * tam.z;
+        const esc = l.fundo ? Math.min(l.alt / (tam.y || 1), l.larg / (w || 1), l.fundo / (d || 1)) : Math.min(l.alt / (tam.y || 1), l.larg / (Math.max(tam.x, tam.z) || 1));
+        const q = new THREE.Quaternion().setFromAxisAngle(CIMA_Y, giro);
+        if (sombras) sombras.setMatrixAt(l.k, new THREE.Matrix4().compose(new THREE.Vector3(l.x, 0.014, l.z), q, new THREE.Vector3(tam.x * esc * 1.35, 1, tam.z * esc * 1.35)));
+        cenarioInfo.caixas.push({ id, x0: l.x - w * esc / 2, x1: l.x + w * esc / 2, z0: l.z - d * esc / 2, z1: l.z + d * esc / 2, altura: tam.y * esc });
+        return new THREE.Matrix4().compose(new THREE.Vector3(l.x, 0.006, l.z), q, new THREE.Vector3(esc, esc, esc)).multiply(ajuste);
+      });
+      if (sombras) sombras.instanceMatrix.needsUpdate = true;
+      const sombra = ls.some(l => l.sombra);
+      for (const pt of partes) {
+        const im = new THREE.InstancedMesh(pt.geo, pt.mat, matrizes.length);
+        matrizes.forEach((m, k) => im.setMatrixAt(k, m));
+        im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
+        im.castShadow = sombra; im.receiveShadow = true; im.userData.peca = id;
+        grupo.add(im);
+      }
+      if (!/prototipos\//.test(achou.url)) cenarioInfo.definitivos.push(id);
+      ls.forEach(() => cenarioInfo.pecas.push(id));
+    }));
+  }
+  // Logo oficial deitado num plano próprio, com a proporção real, centrado em (cx, cz) e cabendo em W × D.
+  // Recorta a margem transparente da imagem para usar a área toda.
+  function placaLogo(grupo, cx, cz, W, D, y) {
+    carregarImagem('img/logo.webp').then(im => {
+      if (!vivo || !im) return;
+      const t = document.createElement('canvas'); t.width = im.width; t.height = im.height;
+      const g = t.getContext('2d'); g.drawImage(im, 0, 0);
+      const px = g.getImageData(0, 0, t.width, t.height).data;
+      let x0 = t.width, y0 = t.height, x1 = 0, y1 = 0;
+      for (let yy = 0; yy < t.height; yy += 2) for (let x = 0; x < t.width; x += 2) if (px[(yy * t.width + x) * 4 + 3] > 24) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy); }
+      if (x1 <= x0) { x0 = y0 = 0; x1 = t.width; y1 = t.height; }
+      const lw = x1 - x0 + 2, lh = y1 - y0 + 2, c = document.createElement('canvas');
+      c.width = lw; c.height = lh; c.getContext('2d').drawImage(t, x0, y0, lw, lh, 0, 0, lw, lh);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+      const esc = Math.min(W / lw, D / lh);
+      const placa = new THREE.Mesh(new THREE.PlaneGeometry(lw * esc, lh * esc), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+      placa.rotation.x = -Math.PI / 2; placa.position.set(cx, y, cz);
+      placa.name = 'logo-cenario'; grupo.add(placa); cenarioInfo.logo = true;
+    });
+  }
+
   // Arquivo que falta ou falha é só pulado. Texturas: basecolor sRGB, normal/roughness sem espaço de cor.
-  const cenarioInfo = { ativo: false, pecas: [], falhas: [], texturas: 0, logo: false };
+  const cenarioInfo = { ativo: false, modo: null, pecas: [], falhas: [], definitivos: [], caixas: [], texturas: 0, logo: false, piso: false, agua: false, reservaDados: null, ajuste: AJ };
   let aguaNormal = null;
   if (op.cenario === 'prototipo') montarCenario();
+  if (PREMIUM) montarPremium();
   function montarCenario() {
-    cenarioInfo.ativo = true;
-    const grupo = new THREE.Group(); grupo.name = 'cenario-prototipo'; cena.add(grupo);
+    cenarioInfo.ativo = true; cenarioInfo.modo = 'prototipo';
+    const grupo = new THREE.Group(); grupo.name = 'cenario-miolo'; cena.add(grupo);
     const texLoader = new THREE.TextureLoader();
     const anis = Math.min(leve ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
     const carregarTex = (arq, cor) => {
@@ -506,56 +585,98 @@ export async function criar(container, op) {
       ['banco', -1.75, 1.05, 0, 0.42, 0.75, false], ['banco', -2.95, 1.05, 0, 0.42, 0.75, false],
       ['vaso', -4.05, 1.0, 0, 0.5, 0.45, false], ['vaso', -0.8, 1.05, 0, 0.5, 0.45, false], ['vaso', 4.05, 3.95, 0, 0.45, 0.4, false],
     ];
-    // Cada maquete vira poucas geometrias (uma por material) e cada repetição (coqueiros, postes…)
-    // vira uma instância: 1 chamada de desenho por material de cada modelo, não por peça.
-    const porNome = new Map();
-    for (const p of PECAS) { if (!porNome.has(p[0])) porNome.set(p[0], []); porNome.get(p[0]).push(p); }
-    porNome.forEach((lugares, nome) => carregador.loadAsync('models/cenario/prototipos/' + nome + '.glb').then(g => g.scene, () => null).then(base => {
-      if (!vivo) return;
-      if (!base) { cenarioInfo.falhas.push(nome); return; }
-      const partes = juntarPorMaterial(base);
-      if (!partes.length) { cenarioInfo.falhas.push(nome); return; }
-      const caixa = new THREE.Box3();
-      partes.forEach(pt => { pt.geo.computeBoundingBox(); caixa.union(pt.geo.boundingBox); });
-      const tam = caixa.getSize(new THREE.Vector3()), c = caixa.getCenter(new THREE.Vector3());
-      const ajuste = new THREE.Matrix4().makeTranslation(-c.x, -caixa.min.y, -c.z);
-      const matrizes = lugares.map(([, x, z, giro, alt, larg]) => {
-        const esc = Math.min(alt / (tam.y || 1), larg / (Math.max(tam.x, tam.z) || 1));
-        return new THREE.Matrix4().compose(new THREE.Vector3(x, 0.006, z), new THREE.Quaternion().setFromAxisAngle(CIMA_Y, giro), new THREE.Vector3(esc, esc, esc)).multiply(ajuste);
-      });
-      const sombra = lugares.some(l => l[6]);
-      for (const pt of partes) {
-        const im = new THREE.InstancedMesh(pt.geo, pt.mat, matrizes.length);
-        matrizes.forEach((m, k) => im.setMatrixAt(k, m));
-        im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
-        im.castShadow = sombra; im.receiveShadow = true; im.userData.peca = nome;
-        grupo.add(im);
-      }
-      lugares.forEach(() => cenarioInfo.pecas.push(nome));
-    }));
+    colocarPecas(grupo, PECAS.map(([id, x, z, giro, alt, larg, sombra]) => ({ id, x, z, giro, alt, larg, sombra })), id => ['models/cenario/prototipos/' + id + '.glb']);
     // Logo em área própria (canto de baixo à direita, fora do caminho dos dados), sobre uma placa de pedra:
     // a grama não cobre o logo. Recorta a margem transparente da imagem para usar a área toda.
     const LOGO = { x0: 0.45, x1: 3.6, z0: 2.2, z1: 4.3 };
     chao('pedra-ponte', LOGO.x0 - 0.08, LOGO.x1 + 0.08, LOGO.z0 - 0.08, LOGO.z1 + 0.08, 0.006, 0.6, 0.05);
-    carregarImagem('img/logo.webp').then(im => {
-      if (!vivo || !im) return;
-      const t = document.createElement('canvas'); t.width = im.width; t.height = im.height;
-      const g = t.getContext('2d'); g.drawImage(im, 0, 0);
-      const px = g.getImageData(0, 0, t.width, t.height).data;
-      let x0 = t.width, y0 = t.height, x1 = 0, y1 = 0;
-      for (let y = 0; y < t.height; y += 2) for (let x = 0; x < t.width; x += 2) if (px[(y * t.width + x) * 4 + 3] > 24) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-      if (x1 <= x0) { x0 = y0 = 0; x1 = t.width; y1 = t.height; }
-      const lw = x1 - x0 + 2, lh = y1 - y0 + 2, c = document.createElement('canvas');
-      c.width = lw; c.height = lh; c.getContext('2d').drawImage(t, x0, y0, lw, lh, 0, 0, lw, lh);
-      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = anis;
-      const W = LOGO.x1 - LOGO.x0, D = LOGO.z1 - LOGO.z0, esc = Math.min(W / lw, D / lh);
-      const placa = new THREE.Mesh(new THREE.PlaneGeometry(lw * esc, lh * esc), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-      placa.rotation.x = -Math.PI / 2; placa.position.set((LOGO.x0 + LOGO.x1) / 2, 0.06, (LOGO.z0 + LOGO.z1) / 2);
-      placa.name = 'logo-cenario'; grupo.add(placa); cenarioInfo.logo = true;
-    });
+    placaLogo(grupo, (LOGO.x0 + LOGO.x1) / 2, (LOGO.z0 + LOGO.z1) / 2, LOGO.x1 - LOGO.x0, LOGO.z1 - LOGO.z0, 0.06);
     // Moldura do tabuleiro com a madeira do estúdio
     const mad = material('madeira', { color: 0xe0b07a });
     tampo.material = [mad, mad, tampo.material[2], mad, mad, mad];
+  }
+
+  // ---------- MAP PREMIUM V2 (experimental, só com ?mapapremium) ----------
+  // Piso urbano único do GPT (img/map-premium-v2/miolo.svg, sem repetição) + água curva seguindo o
+  // caminho "water" do próprio SVG + logo na placa reservada + peças nas posições de
+  // studio/map-premium-v2/composicao.json. Modelo definitivo só quando o manifesto disser que existe;
+  // senão, a maquete provisória (não é a arte final).
+  function montarPremium() {
+    cenarioInfo.ativo = true; cenarioInfo.modo = 'premium';
+    const grupo = new THREE.Group(); grupo.name = 'cenario-miolo'; cena.add(grupo);
+    const ver = new URL(import.meta.url).search;
+    const json = u => fetch(u + ver).then(r => r.ok ? r.json() : null).catch(() => null);
+    Promise.all([json('studio/map-premium-v2/composicao.json'), json('studio/asset-manifest.json')]).then(async ([comp, man]) => {
+      if (!vivo) return;
+      if (!comp) { cenarioInfo.falhas.push('composicao.json'); return; }
+      cenarioInfo.reservaDados = comp.dice && comp.dice.reserve || null;
+      const f = comp.floor, lado = f.size || 8.96, y = f.y ?? 0.006;
+      // Piso: SVG vetorial desenhado num canvas (1024 no celular, 2048 no computador), sem repetição
+      const svg = await fetch(f.file + ver).then(r => r.ok ? r.text() : null).catch(() => null);
+      if (!vivo) return;
+      if (svg) {
+        const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+        const im = await carregarImagem(url); URL.revokeObjectURL(url);
+        if (!vivo) return;
+        if (im) {
+          const res = leve ? 1024 : 2048, c = document.createElement('canvas'); c.width = c.height = res;
+          c.getContext('2d').drawImage(im, 0, 0, res, res);
+          const tex = new THREE.CanvasTexture(c);
+          tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.anisotropy = maxAniso;
+          const piso = new THREE.Mesh(new THREE.PlaneGeometry(lado, lado), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82, metalness: 0 }));
+          piso.rotation.x = -Math.PI / 2; piso.position.set(f.center ? f.center[0] : 0, y, f.center ? f.center[1] : 0);
+          piso.receiveShadow = true; piso.name = 'piso-premium'; grupo.add(piso);
+          centro.malha.visible = false;   // o miolo antigo (cidade pintada) fica escondido embaixo
+          cenarioInfo.piso = true;
+        }
+        aguaCurva(svg, lado, y, grupo);
+      } else cenarioInfo.falhas.push('piso');
+      // Logo na placa reservada (um pouco acima do piso, sem cobrir água nem dados)
+      if (comp.logo) placaLogo(grupo, comp.logo.center[0], comp.logo.center[1], comp.logo.width, comp.logo.depth, y + 0.016);
+      // Peças: definitivo (models/cenario/<id>.glb) se o manifesto marcar como pronto; senão, a maquete
+      const ativos = new Map(((man && man.assets) || []).map(a => [a.id, a]));
+      const arquivos = id => {
+        const a = ativos.get(id), l = [];
+        if (a && a.planned_glb && a.glb_status && a.glb_status !== 'pendente') l.push(a.planned_glb);
+        l.push((a && a.prototype_glb) || 'models/cenario/prototipos/' + id + '.glb');
+        return l;
+      };
+      colocarPecas(grupo, (comp.pieces || []).map(p => ({ id: p.id, x: p.x, z: p.z, giro: typeof p.rotation === 'number' ? p.rotation : null,
+        alt: p.maxHeight, larg: p.maxWidth, fundo: p.maxDepth, sombra: p.maxHeight >= 0.5 })), arquivos, leve);
+    });
+    // Moldura de madeira acetinada; as casas (nomes e preços) não passam pelo ajuste de tom
+    const tl = new THREE.TextureLoader();
+    const tx = (n, cor) => { const t = tl.load('img/textures/madeira-' + n + '.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = cor ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = maxAniso; return t; };
+    const mad = new THREE.MeshStandardMaterial({ map: tx('basecolor', true), normalMap: tx('normal'), roughnessMap: tx('roughness'), roughness: 0.7, metalness: 0, color: 0xe0b07a, normalScale: new THREE.Vector2(0.35, 0.35) });
+    tampo.material = [mad, mad, tampo.material[2], mad, mad, mad];
+    if (renderer.toneMapping !== THREE.NoToneMapping) for (const fx of faixas) fx.malha.material.toneMapped = false;
+  }
+  // Água: o rio já vem pintado no piso; por cima vai uma lâmina curva (mesmo contorno do SVG) só com o
+  // brilho e a correnteza (normal animada). Uma malha, sem reflexo planar.
+  function aguaCurva(svg, lado, y, grupo) {
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const caminho = doc.getElementById('water'), raiz = doc.documentElement;
+    if (!caminho) return;
+    const vb = (raiz.getAttribute('viewBox') || '0 0 900 900').split(/[\s,]+/).map(Number);
+    const ns = 'http://www.w3.org/2000/svg', tmp = document.createElementNS(ns, 'svg'), pth = document.createElementNS(ns, 'path');
+    tmp.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); pth.setAttribute('d', caminho.getAttribute('d'));
+    tmp.append(pth); document.body.append(tmp);
+    const total = pth.getTotalLength(), N = 220, forma = new THREE.Shape();
+    for (let k = 0; k < N; k++) {
+      const pt = pth.getPointAtLength(total * k / N);
+      const u = Math.min(Math.max(pt.x, vb[0]), vb[0] + vb[2]), v = Math.min(Math.max(pt.y, vb[1]), vb[1] + vb[3]);
+      const x = (u - vb[0]) / vb[2] * lado - lado / 2, z = (v - vb[1]) / vb[3] * lado - lado / 2;
+      if (k) forma.lineTo(x, -z); else forma.moveTo(x, -z);
+    }
+    tmp.remove();
+    const geo = new THREE.ShapeGeometry(forma, 1); geo.rotateX(-Math.PI / 2);
+    const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 1.8, uv.getY(k) / 1.8);
+    const normal = new THREE.TextureLoader().load('img/textures/agua-capibaribe-normal.webp');
+    normal.wrapS = normal.wrapT = THREE.RepeatWrapping; normal.colorSpace = THREE.NoColorSpace;
+    const agua = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x2a9cbb, transparent: true, opacity: 0.32, roughness: 0.3, metalness: 0,
+      normalMap: normal, normalScale: new THREE.Vector2(0.22, 0.22), depthWrite: false }));
+    agua.position.y = y + 0.003; agua.receiveShadow = true; agua.name = 'agua-premium'; grupo.add(agua);
+    aguaNormal = normal; cenarioInfo.agua = true;
   }
 
   // ---------- Dados (feitos em código) ----------
@@ -1061,12 +1182,15 @@ export async function criar(container, op) {
     // Para os testes: cenário de teste (maquetes carregadas, faltando e texturas prontas)
     cenario: () => {
       // malhas = chamadas de desenho do cenário; sobreLogo = peças cuja caixa invade a placa do logo
-      const g = cena.getObjectByName('cenario-prototipo'), r = { ...cenarioInfo, pecas: [...cenarioInfo.pecas], falhas: [...cenarioInfo.falhas], malhas: 0, sobreLogo: [] };
+      const g = cena.getObjectByName('cenario-miolo'), r = { ...cenarioInfo, pecas: [...cenarioInfo.pecas], falhas: [...cenarioInfo.falhas], malhas: 0, sobreLogo: [] };
       if (!g) return r;
       const logo = g.getObjectByName('logo-cenario'), zona = logo && new THREE.Box3().setFromObject(logo).expandByScalar(0.02);
+      const rd = cenarioInfo.reservaDados;
+      r.sobreDados = rd ? [...new Set(cenarioInfo.caixas.filter(c => c.x0 < rd.xmax && c.x1 > rd.xmin && c.z0 < rd.zmax && c.z1 > rd.zmin).map(c => c.id))] : [];
+      r.caixas = cenarioInfo.caixas.map(c => ({ ...c })); r.definitivos = [...cenarioInfo.definitivos];
       g.traverse(o => {
         if (!o.isMesh) return; r.malhas++;
-        if (!zona || !o.isInstancedMesh) return;
+        if (!zona || !o.isInstancedMesh || !o.userData.peca) return;
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
         for (let k = 0; k < o.count; k++) {
           const b = o.geometry.boundingBox.clone().applyMatrix4(o.getMatrixAt(k, new THREE.Matrix4()));

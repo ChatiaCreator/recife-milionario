@@ -43,8 +43,16 @@
   // ---------- Visão 3D (V0.6) ----------
   // Cenário de teste do estúdio (maquetes provisórias no miolo do 3D): só com ?prototipos no endereço.
   // Não é a arte final; fica desligado para todo mundo até o GPT aprovar os modelos definitivos.
-  const PROTOTIPOS = new URLSearchParams(location.search).has('prototipos');
-  if (PROTOTIPOS) document.documentElement.dataset.cenario = 'prototipo';
+  const BUSCA = new URLSearchParams(location.search);
+  const PROTOTIPOS = BUSCA.has('prototipos');
+  // MAP PREMIUM V2 (experimental, GPT): ?mapapremium liga o piso urbano novo e a composição de
+  // studio/map-premium-v2/composicao.json. Comparação A/B pelo endereço: &luz=atual|quente,
+  // &tom=nenhum|aces|neutro, &exposicao=1.0, &camera=25|35|42 (graus a partir da vertical).
+  const MAPA_PREMIUM = BUSCA.has('mapapremium');
+  const CENARIO = MAPA_PREMIUM ? 'premium' : PROTOTIPOS ? 'prototipo' : null;
+  if (CENARIO) document.documentElement.dataset.cenario = CENARIO;
+  const numero = k => { const v = parseFloat(BUSCA.get(k)); return Number.isFinite(v) ? v : undefined; };
+  const AJUSTE_PREMIUM = MAPA_PREMIUM ? { luz: BUSCA.get('luz') || undefined, tom: BUSCA.get('tom') || undefined, exposicao: numero('exposicao'), camera: numero('camera') } : {};
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
   let vista3d = null, abrindo3d = false, dadosRolando = false, destino = null, chegada = null;
@@ -88,7 +96,7 @@
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],
         aoTocarCasa: i => abrirFicha(i),
-        cenario: PROTOTIPOS ? 'prototipo' : null,
+        cenario: CENARIO, ...AJUSTE_PREMIUM,
       });
       if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
       vista3d = v; desenhar3d();
