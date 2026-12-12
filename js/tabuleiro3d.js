@@ -383,6 +383,84 @@ export async function criar(container, op) {
     }).catch(() => { /* sem o arquivo: continua a peça provisória */ });
   }
 
+  // ---------- Cenário de teste do miolo (Premium Game Studio · maquetes provisórias) ----------
+  // Só com op.cenario === 'prototipo' (endereço com ?prototipos). Serve para o GPT avaliar composição,
+  // enquadramento e materiais; NÃO é a arte final. As 40 casas ficam livres: tudo fica no miolo 9×9,
+  // até 1,2 casa de altura, e a área dos dados (à direita, embaixo do rio) fica vazia.
+  // Arquivo que falta ou falha é só pulado. Texturas: basecolor sRGB, normal/roughness sem espaço de cor.
+  const cenarioInfo = { ativo: false, pecas: [], falhas: [], texturas: 0 };
+  let aguaNormal = null;
+  if (op.cenario === 'prototipo') montarCenario();
+  function montarCenario() {
+    cenarioInfo.ativo = true;
+    const grupo = new THREE.Group(); grupo.name = 'cenario-prototipo'; cena.add(grupo);
+    const texLoader = new THREE.TextureLoader();
+    const anis = Math.min(leve ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
+    const carregarTex = (arq, cor) => {
+      const t = texLoader.load('img/textures/' + arq + '.webp', () => { cenarioInfo.texturas++; });
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anis;
+      t.colorSpace = cor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      return t;
+    };
+    const materiais = {};
+    // Um material por textura, compartilhado; a repetição vem das UVs (1 repetição = `tam` casas)
+    const material = (nome, extra = {}) => materiais[nome] || (materiais[nome] = new THREE.MeshStandardMaterial({
+      map: carregarTex(nome + '-basecolor', true), normalMap: carregarTex(nome + '-normal'), roughnessMap: carregarTex(nome + '-roughness'),
+      normalScale: new THREE.Vector2(0.45, 0.45), metalness: 0, roughness: 1, ...extra }));
+    function chao(nome, x0, x1, z0, z1, y, tam, altura = 0, extra) {
+      const w = x1 - x0, d = z1 - z0;
+      const geo = altura ? new THREE.BoxGeometry(w, altura, d) : new THREE.PlaneGeometry(w, d);
+      const uv = geo.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / tam, uv.getY(k) * d / tam);
+      const m = new THREE.Mesh(geo, material(nome, extra));
+      if (!altura) m.rotation.x = -Math.PI / 2;
+      m.position.set((x0 + x1) / 2, y + altura / 2, (z0 + z1) / 2); m.receiveShadow = true;
+      grupo.add(m); return m;
+    }
+    // Chão: grama no miolo, rua na margem de cima, rio Capibaribe atravessando, margens de pedra e praça
+    const M = 4.48;
+    chao('grama-tropical', -M, M, -M, M, 0.006, 1.6);
+    chao('rua', -M, M, -1.72, -1.06, 0.008, 0.9, 0.02);
+    const agua = chao('agua-capibaribe', -M, M, -0.86, 0.36, 0.01, 1.8, 0, { roughness: 0.25, color: 0xd8f4ff });
+    aguaNormal = agua.material.normalMap;
+    chao('pedra-ponte', -M, M, -1.06, -0.86, 0.006, 0.6, 0.07);
+    chao('pedra-ponte', -M, M, 0.36, 0.56, 0.006, 0.6, 0.07);
+    chao('calcada-portuguesa', -4.3, -0.7, 0.75, 4.3, 0.008, 1.2, 0.02);
+    // Maquetes: [arquivo, x, z, giro, altura máx. (casas), largura máx. (casas), sombra]
+    const PECAS = [
+      ['igreja', -3.05, -3.05, 0, 1.15, 1.5, true],
+      ['casario', -0.75, -2.45, 0, 0.9, 2.1, true],
+      ['casario', 1.75, -2.45, 0, 0.85, 2.0, true],
+      ['ponte-mauricio', -1.6, -0.25, Math.PI / 2, 0.55, 2.15, true],
+      ['barco', 1.7, -0.25, Math.PI / 2, 0.45, 1.0, false],
+      ['marco-zero', -2.5, 2.55, 0, 0.5, 2.3, true],
+      ['galo', -0.15, 3.35, 0, 1.0, 0.9, true],
+      ['coqueiro', 3.85, -3.65, 0, 1.15, 1.0, false], ['coqueiro', 3.9, -2.05, 0.8, 1.0, 1.0, false],
+      ['coqueiro', -4.0, -1.95, 1.6, 1.05, 1.0, false], ['coqueiro', 4.0, 0.95, 2.4, 1.1, 1.0, false],
+      ['coqueiro', -4.0, 4.0, 0.3, 1.0, 1.0, false], ['coqueiro', 3.95, 2.75, 1.2, 0.95, 1.0, false],
+      ['arvore-tropical', 0.4, -3.85, 0, 1.0, 1.0, false], ['arvore-tropical', -1.85, -3.85, 0.7, 0.95, 1.0, false],
+      ['poste', -3.6, 0.78, 0, 0.85, 0.5, false], ['poste', -0.85, 0.78, 0, 0.85, 0.5, false], ['poste', 0.35, -1.2, Math.PI, 0.85, 0.5, false],
+      ['banco', 1.55, 3.7, 0, 0.42, 0.75, false], ['banco', 2.85, 3.7, 0, 0.42, 0.75, false],
+      ['vaso', -4.05, 1.0, 0, 0.5, 0.45, false], ['vaso', -0.8, 1.05, 0, 0.5, 0.45, false], ['vaso', 4.05, 3.95, 0, 0.45, 0.4, false],
+    ];
+    const arquivos = {};
+    for (const [nome] of PECAS) arquivos[nome] = arquivos[nome] || carregador.loadAsync('models/cenario/prototipos/' + nome + '.glb').then(g => g.scene, () => null);
+    PECAS.forEach(([nome, x, z, giro, alt, larg, sombra]) => arquivos[nome].then(base => {
+      if (!vivo) return;
+      if (!base) { if (!cenarioInfo.falhas.includes(nome)) cenarioInfo.falhas.push(nome); return; }
+      const obj = base.clone(), caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
+      const esc = Math.min(alt / (tam.y || 1), larg / (Math.max(tam.x, tam.z) || 1)), c = caixa.getCenter(new THREE.Vector3());
+      obj.scale.setScalar(esc); obj.position.set(-c.x * esc, -caixa.min.y * esc, -c.z * esc);
+      obj.traverse(o => { if (o.isMesh) { o.castShadow = sombra; o.receiveShadow = true; } });
+      const peca = new THREE.Group().add(obj);
+      peca.position.set(x, 0.006, z); peca.rotation.y = giro; peca.userData.peca = nome;
+      grupo.add(peca); cenarioInfo.pecas.push(nome);
+    }));
+    // Moldura do tabuleiro com a madeira do estúdio
+    const mad = material('madeira', { color: 0xe0b07a });
+    tampo.material = [mad, mad, tampo.material[2], mad, mad, mad];
+  }
+
   // ---------- Dados (feitos em código) ----------
   // Faces do cubo: +x, -x, +y, -y, +z, -z. Opostas somam 7: 1/6, 2/5, 3/4.
   const FACES = [1, 6, 2, 5, 3, 4];
@@ -852,6 +930,7 @@ export async function criar(container, op) {
     animarPeoes(agora, dt);
     animarDados(agora);
     animarObras(agora);
+    if (aguaNormal && !movimentoReduzido) aguaNormal.offset.x = (aguaNormal.offset.x + dt * 0.03) % 1;   // correnteza leve do rio
     renderer.render(cena, camera);
   }
   quadro = requestAnimationFrame(laco);
@@ -882,6 +961,8 @@ export async function criar(container, op) {
     naTela: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     marcas: () => [...aneis.values()].map(a => a.userData.marca),
     obrasSubindo: () => [...obrasSubindo].map(p => +((p.children.find(o => !o.userData.lote && !o.userData.selo) || { scale: { y: 1 } }).scale.y.toFixed(3))),
+    // Para os testes: cenário de teste (maquetes carregadas, faltando e texturas prontas)
+    cenario: () => ({ ...cenarioInfo, pecas: [...cenarioInfo.pecas], falhas: [...cenarioInfo.falhas] }),
     desempenho: () => ({ triangulos: renderer.info.render.triangles, chamadas: renderer.info.render.calls, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
     destruir() {
       vivo = false; cancelAnimationFrame(quadro); observador.disconnect(); controles.dispose();

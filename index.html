@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recife Milionário • V0.5</title>
 <!-- ?v=… muda a cada atualização: o celular nunca mistura a página nova com arquivos antigos guardados (cache) -->
-<link rel="stylesheet" href="css/estilo.css?v=0.9.0">
+<link rel="stylesheet" href="css/estilo.css?v=0.9.1">
+<!-- Complemento do Premium Game Studio (GPT): avatares, cartas, efeitos, vitória, menu e lobby. Vem depois do estilo.css. -->
+<link rel="stylesheet" href="css/premium-studio.css?v=0.9.1">
 <!-- Estilo provisório da Etapa 3, só para funcionar. :where() não pesa nada: qualquer regra do css/estilo.css (GPT) vence. -->
 <style id="estilo-provisorio">
 /* M1: a faixa de jogadores fica numa linha só (com rolagem), sem herdar o flex-wrap antigo de .players no celular. Peso de uma classe: qualquer regra .mapa-jogo do GPT vence. */
@@ -18,7 +20,7 @@
    encolhe e cresce a cada jogada. Linhas longas viram "…". Peso de id porque as regras do GPT usam #game/#faixaJogada:
    o GPT pode mover estas regras para o css/estilo.css e mudar à vontade. */
 #game.mapa-jogo .mesa-jogadores .player>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#game.mapa-jogo .mesa-jogadores .player>.saldo-delta{position:absolute;top:3px;right:5px;overflow:visible}
+#game.mapa-jogo .mesa-jogadores .player>.saldo-delta{position:absolute;top:2px;right:4px;overflow:visible;z-index:1;padding:0 4px;border-radius:5px;background:#08243df0}
 @media(max-width:700px) and (orientation:portrait){
  #game.mapa-jogo #faixaJogada{flex-wrap:nowrap}
  #game.mapa-jogo #destino{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -30,6 +32,14 @@
 :where(.faixa-jogada){display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 :where(.vez-cor){width:14px;height:14px;border-radius:50%;border:2px solid #fff;flex:none}
 :where(.board3d){aspect-ratio:5/4;width:100%;max-height:88vh;border-radius:17px;overflow:hidden;background:radial-gradient(#2a6b8c,#082b43)}
+/* Premium Game Studio: tela de fim de jogo por cima da mesa, cartas que cabem na janela e na gaveta, ícones de efeito */
+:where(.fim-jogo){position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:10px;background:#04121fcc;overflow:auto}
+:where(.fim-botoes){display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}
+.decisao-resumo .studio-card{width:min(100%,150px);margin:0 auto}   /* peso de 2 classes: vence o width 300px genérico do .studio-card */
+:where(.cartas-mao){display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:8px}
+:where(.carta-mao){display:grid;gap:6px;justify-items:center}
+.carta-mao .studio-card{width:100%}
+:where(.efeito-voando){position:fixed;left:0;top:0;width:34px;height:34px}
 :where(.relogio){display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 :where(.relogio-barra){display:inline-block;width:56px;height:6px;border-radius:3px;background:#ffffff33;overflow:hidden}
 :where(.relogio-progresso){display:block;height:100%;width:100%;background:#7ee08f;transform-origin:left}
@@ -207,13 +217,28 @@
       </details>
   </aside>
   <div id="fundoGaveta" class="gaveta-fundo hidden"></div>
+
+  <!-- Fim de jogo: classificação vem do motor (patrimônio dos que sobraram; quem faliu por último) -->
+  <div id="fimDeJogo" class="fim-jogo hidden" role="dialog" aria-modal="true" aria-labelledby="fimTitulo">
+    <div class="studio-victory">
+      <div class="studio-trophy" aria-hidden="true"></div>
+      <h2 id="fimTitulo" tabindex="-1"></h2>
+      <p id="fimResumo" class="fim-resumo"></p>
+      <ol id="fimRanking" class="studio-ranking"></ol>
+      <div class="fim-botoes">
+        <button id="revanche" class="gold">Jogar de novo</button>
+        <button id="fimVerMapa">Ver o tabuleiro</button>
+        <button id="fimMenu">Voltar ao menu</button>
+      </div>
+    </div>
+  </div>
 </main>
 <div id="aviso" class="hidden" role="alert"></div>
 
-<script src="js/vendor/peerjs.min.js?v=0.9.0"></script>
-<script src="js/regras.js?v=0.9.0"></script>
-<script src="js/bots.js?v=0.9.0"></script>
-<script src="js/rede.js?v=0.9.0"></script>
-<script src="js/interface.js?v=0.9.0"></script>
+<script src="js/vendor/peerjs.min.js?v=0.9.1"></script>
+<script src="js/regras.js?v=0.9.1"></script>
+<script src="js/bots.js?v=0.9.1"></script>
+<script src="js/rede.js?v=0.9.1"></script>
+<script src="js/interface.js?v=0.9.1"></script>
 </body>
 </html>

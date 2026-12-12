@@ -1,0 +1,222 @@
+[
+  {
+    "id": "coqueiro",
+    "triangles": 712,
+    "bytes": 17508,
+    "bounds_y_up": [
+      [
+        -0.5545,
+        0.0,
+        -0.5688
+      ],
+      [
+        0.5545,
+        1.2512,
+        0.5688
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  },
+  {
+    "id": "arvore-tropical",
+    "triangles": 760,
+    "bytes": 14776,
+    "bounds_y_up": [
+      [
+        -0.5704,
+        -0.0,
+        -0.5748
+      ],
+      [
+        0.5704,
+        1.3,
+        0.5748
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  },
+  {
+    "id": "banco",
+    "triangles": 284,
+    "bytes": 8964,
+    "bounds_y_up": [
+      [
+        -0.475,
+        -0.0,
+        -0.2675
+      ],
+      [
+        0.475,
+        0.6525,
+        0.2675
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  },
+  {
+    "id": "poste",
+    "triangles": 968,
+    "bytes": 20368,
+    "bounds_y_up": [
+      [
+        -0.317,
+        -0.0,
+        -0.135
+      ],
+      [
+        0.317,
+        1.335,
+        0.135
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  },
+  {
+    "id": "vaso",
+    "triangles": 1904,
+    "bytes": 36432,
+    "bounds_y_up": [
+      [
+        -0.28,
+        -0.0,
+        -0.25
+      ],
+      [
+        0.28,
+        0.758,
+        0.25
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  },
+  {
+    "id": "barco",
+    "triangles": 184,
+    "bytes": 6856,
+    "bounds_y_up": [
+      [
+        -0.34,
+        -0.0,
+        -0.71
+      ],
+      [
+        0.34,
+        0.7375,
+        0.71
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  },
+  {
+    "id": "ponte-mauricio",
+    "triangles": 888,
+    "bytes": 20952,
+    "bounds_y_up": [
+      [
+        -1.45,
+        -0.0,
+        -0.33
+      ],
+      [
+        1.45,
+        0.9375,
+        0.33
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  },
+  {
+    "id": "casario",
+    "triangles": 512,
+    "bytes": 15164,
+    "bounds_y_up": [
+      [
+        -1.42,
+        -0.0,
+        -0.4157
+      ],
+      [
+        1.42,
+        1.19,
+        0.4157
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  },
+  {
+    "id": "igreja",
+    "triangles": 552,
+    "bytes": 13720,
+    "bounds_y_up": [
+      [
+        -0.74,
+        -0.0,
+        -0.6357
+      ],
+      [
+        0.74,
+        1.62,
+        0.6357
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  },
+  {
+    "id": "marco-zero",
+    "triangles": 296,
+    "bytes": 9080,
+    "bounds_y_up": [
+      [
+        -0.95,
+        -0.0,
+        -0.95
+      ],
+      [
+        0.95,
+        0.5875,
+        0.95
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  },
+  {
+    "id": "galo",
+    "triangles": 1864,
+    "bytes": 38060,
+    "bounds_y_up": [
+      [
+        -0.37,
+        -0.0,
+        -0.495
+      ],
+      [
+        0.37,
+        1.29,
+        0.495
+      ]
+    ],
+    "source": "Geometria procedural original, materiais PBR sem texturas externas",
+    "status": "prototipo_validado_por_reimportacao",
+    "in_game_verified": false
+  }
+]

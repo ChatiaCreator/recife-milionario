@@ -1,0 +1,178 @@
+[
+  {
+    "id": "agua-capibaribe",
+    "label": "Água do Capibaribe",
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "files": {
+      "basecolor": "img/textures/agua-capibaribe-basecolor.webp",
+      "normal": "img/textures/agua-capibaribe-normal.webp",
+      "roughness": "img/textures/agua-capibaribe-roughness.webp"
+    },
+    "repeat": [
+      3,
+      3
+    ],
+    "metalness": 0,
+    "source": "Original procedural texture; generated with NumPy/Pillow, seed 43286",
+    "seam_mean_rgb": 0.22,
+    "local_mean_rgb": 0.22,
+    "in_game_verified": false
+  },
+  {
+    "id": "calcada-portuguesa",
+    "label": "Calçada portuguesa",
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "files": {
+      "basecolor": "img/textures/calcada-portuguesa-basecolor.webp",
+      "normal": "img/textures/calcada-portuguesa-normal.webp",
+      "roughness": "img/textures/calcada-portuguesa-roughness.webp"
+    },
+    "repeat": [
+      4,
+      4
+    ],
+    "metalness": 0,
+    "source": "Original procedural texture; generated with NumPy/Pillow, seed 43286",
+    "seam_mean_rgb": 0.0,
+    "local_mean_rgb": 3.91,
+    "in_game_verified": false
+  },
+  {
+    "id": "rua",
+    "label": "Pavimento de rua",
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "files": {
+      "basecolor": "img/textures/rua-basecolor.webp",
+      "normal": "img/textures/rua-normal.webp",
+      "roughness": "img/textures/rua-roughness.webp"
+    },
+    "repeat": [
+      4,
+      4
+    ],
+    "metalness": 0,
+    "source": "Original procedural texture; generated with NumPy/Pillow, seed 43286",
+    "seam_mean_rgb": 0.26,
+    "local_mean_rgb": 1.83,
+    "in_game_verified": false
+  },
+  {
+    "id": "tijolo-colonial",
+    "label": "Tijolo colonial",
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "files": {
+      "basecolor": "img/textures/tijolo-colonial-basecolor.webp",
+      "normal": "img/textures/tijolo-colonial-normal.webp",
+      "roughness": "img/textures/tijolo-colonial-roughness.webp"
+    },
+    "repeat": [
+      3,
+      3
+    ],
+    "metalness": 0,
+    "source": "Original procedural texture; generated with NumPy/Pillow, seed 43286",
+    "seam_mean_rgb": 0.25,
+    "local_mean_rgb": 1.4,
+    "in_game_verified": false
+  },
+  {
+    "id": "pedra-ponte",
+    "label": "Pedra das pontes",
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "files": {
+      "basecolor": "img/textures/pedra-ponte-basecolor.webp",
+      "normal": "img/textures/pedra-ponte-normal.webp",
+      "roughness": "img/textures/pedra-ponte-roughness.webp"
+    },
+    "repeat": [
+      3,
+      3
+    ],
+    "metalness": 0,
+    "source": "Original procedural texture; generated with NumPy/Pillow, seed 43286",
+    "seam_mean_rgb": 0.22,
+    "local_mean_rgb": 1.53,
+    "in_game_verified": false
+  },
+  {
+    "id": "grama-tropical",
+    "label": "Grama tropical",
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "files": {
+      "basecolor": "img/textures/grama-tropical-basecolor.webp",
+      "normal": "img/textures/grama-tropical-normal.webp",
+      "roughness": "img/textures/grama-tropical-roughness.webp"
+    },
+    "repeat": [
+      5,
+      5
+    ],
+    "metalness": 0,
+    "source": "Original procedural texture; generated with NumPy/Pillow, seed 43286",
+    "seam_mean_rgb": 2.7,
+    "local_mean_rgb": 2.61,
+    "in_game_verified": false
+  },
+  {
+    "id": "azulejo-regional",
+    "label": "Azulejo regional",
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "files": {
+      "basecolor": "img/textures/azulejo-regional-basecolor.webp",
+      "normal": "img/textures/azulejo-regional-normal.webp",
+      "roughness": "img/textures/azulejo-regional-roughness.webp"
+    },
+    "repeat": [
+      2,
+      2
+    ],
+    "metalness": 0,
+    "source": "Original procedural texture; generated with NumPy/Pillow, seed 43286",
+    "seam_mean_rgb": 0.14,
+    "local_mean_rgb": 4.35,
+    "in_game_verified": false
+  },
+  {
+    "id": "madeira",
+    "label": "Madeira",
+    "dimensions": [
+      1024,
+      1024
+    ],
+    "files": {
+      "basecolor": "img/textures/madeira-basecolor.webp",
+      "normal": "img/textures/madeira-normal.webp",
+      "roughness": "img/textures/madeira-roughness.webp"
+    },
+    "repeat": [
+      2,
+      2
+    ],
+    "metalness": 0,
+    "source": "Original procedural texture; generated with NumPy/Pillow, seed 43286",
+    "seam_mean_rgb": 0.33,
+    "local_mean_rgb": 1.27,
+    "in_game_verified": false
+  }
+]
