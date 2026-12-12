@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 900 900">
+<defs>
+ <linearGradient id="land" x2="0" y2="1"><stop stop-color="#e6d0a4"/><stop offset="1" stop-color="#b8a283"/></linearGradient>
+ <linearGradient id="river" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#0d526f"/><stop offset=".45" stop-color="#17829c"/><stop offset="1" stop-color="#1d677e"/></linearGradient>
+ <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#f6e6c4"/><stop offset="1" stop-color="#cfb58c"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#e9cd82"/><stop offset="1" stop-color="#ab7934"/></linearGradient>
+ <pattern id="paver" width="38" height="24" patternUnits="userSpaceOnUse"><rect width="38" height="24" fill="#cbb79b"/><path d="M0 0H38M0 12H38M0 24H38M19 0V12M0 12V24M38 12V24" fill="none" stroke="#ad9980" stroke-width="1"/><path d="M1 2H17M21 2H36M2 14H36" fill="none" stroke="#e8d7b7" stroke-width="1.4" opacity=".65"/></pattern>
+ <pattern id="road" width="48" height="32" patternUnits="userSpaceOnUse"><rect width="48" height="32" fill="#6f7978"/><path d="M0 0H48M0 16H48M24 0V16M0 16V32" stroke="#535e60" stroke-width="1" opacity=".5" fill="none"/><path d="M2 2H22M26 2H46M2 18H46" stroke="#8d9691" opacity=".5" fill="none"/></pattern>
+ <pattern id="grass" width="47" height="39" patternUnits="userSpaceOnUse"><rect width="47" height="39" fill="#5b8851"/><path d="m4 11 4-4m6 24 4-5m15-12 3-4m3 27 2-3m-19-16 4-5" stroke="#86a85a" stroke-width="2" stroke-linecap="round" opacity=".6"/></pattern>
+ <pattern id="tile" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="#e7d9b7"/><path d="M0 16Q8 0 16 16T32 16M0 32Q8 16 16 32T32 32M0 0Q8 16 16 0T32 0" stroke="#426b85" stroke-width="1.8" fill="none" opacity=".65"/><path d="M0 0H32V32H0Z" stroke="#ad9a7c" fill="none" stroke-width=".8"/></pattern>
+ <pattern id="wave" width="94" height="53" patternUnits="userSpaceOnUse"><path d="M-12 11Q9 4 30 11T72 11T114 11M-30 37Q-9 30 12 37T54 37T96 37" stroke="#97d4d6" stroke-width="1.2" fill="none" opacity=".15"/></pattern>
+ <path id="water" d="M-20 326C77 311 137 282 225 299C318 317 344 365 432 354C535 341 588 285 673 297C755 308 813 343 920 320L920 480C823 501 764 478 682 470C587 462 546 523 449 531C352 539 304 479 217 471C134 463 61 493-20 479Z"/>
+ <clipPath id="waterclip"><use href="#water"/></clipPath>
+</defs>
+<!-- base alvenaria, ruas e quarteirões sem prédios incorporados -->
+<rect width="900" height="900" fill="url(#land)"/>
+<rect x="14" y="14" width="872" height="872" rx="25" fill="url(#paver)" stroke="#b39670" stroke-width="3"/>
+<!-- passeio contínuo e rua histórica -->
+<path d="M-15 215C185 202 310 235 454 224S739 196 915 223" stroke="#f1dfb7" stroke-width="74" fill="none"/>
+<path d="M-15 215C185 202 310 235 454 224S739 196 915 223" stroke="url(#road)" stroke-width="54" fill="none"/>
+<path d="M-15 215C185 202 310 235 454 224S739 196 915 223" stroke="#e4d6a7" stroke-width="1.6" stroke-dasharray="12 14" fill="none"/>
+<!-- canteiros, limitados à faixa histórica -->
+<g fill="url(#grass)" stroke="#c6b18a" stroke-width="5">
+ <rect x="34" y="40" width="235" height="142" rx="22"/>
+ <rect x="291" y="38" width="267" height="144" rx="22"/>
+ <rect x="581" y="38" width="285" height="144" rx="22"/>
+ <path d="M29 552Q76 520 117 546L135 581Q82 593 56 632L29 622Z"/>
+ <path d="M28 824Q72 802 117 819L125 865H28Z"/>
+ <path d="M336 833Q405 808 475 834L482 864H331Z"/>
+ <path d="M850 535Q875 550 875 607L851 623Z"/>
+</g>
+<!-- passeios sobre o cais: contorno orgânico com borda de pedra -->
+<use href="#water" fill="none" stroke="#a18c6c" stroke-width="53"/>
+<use href="#water" fill="none" stroke="#f1dbb0" stroke-width="41"/>
+<use href="#water" fill="none" stroke="url(#paver)" stroke-width="31"/>
+<use href="#water" fill="none" stroke="#9f8765" stroke-width="13"/>
+<use href="#water" fill="url(#river)" stroke="#e1c89b" stroke-width="5"/>
+<g clip-path="url(#waterclip)">
+ <rect x="0" y="255" width="900" height="300" fill="url(#wave)"/>
+ <path d="M-15 400C96 370 165 371 238 391S372 455 449 437S619 355 699 374S824 428 919 396" stroke="#67c3cf" opacity=".14" stroke-width="26" fill="none"/>
+ <path d="M-15 400C96 370 165 371 238 391S372 455 449 437S619 355 699 374S824 428 919 396" stroke="#a5e3df" opacity=".3" stroke-width="2" fill="none"/>
+</g>
+<!-- largo do Marco Zero, sem monumento baked -->
+<circle cx="185" cy="710" r="140" fill="#ac9877" opacity=".4"/>
+<circle cx="185" cy="710" r="134" fill="url(#stone)" stroke="#9e8969" stroke-width="4"/>
+<circle cx="185" cy="710" r="122" fill="url(#paver)" stroke="#e9d6ad" stroke-width="6"/>
+<circle cx="185" cy="710" r="95" fill="#ddc9a3" stroke="#ad956e" stroke-width="2"/>
+<circle cx="185" cy="710" r="88" fill="none" stroke="#bda886" stroke-width="1.6" stroke-dasharray="5 5"/>
+<!-- pedestal independente do galo -->
+<circle cx="405" cy="775" r="58" fill="url(#tile)" stroke="#a68b65" stroke-width="5"/>
+<circle cx="405" cy="775" r="49" fill="#e5cfa7" stroke="#f3e3c1" stroke-width="3"/>
+<!-- placa vazia: logo oficial aplicado pelo motor, não desenhar texto na textura -->
+<rect x="337" y="557" width="175" height="76" rx="16" fill="#8b714e" opacity=".5"/>
+<rect x="338" y="553" width="173" height="74" rx="15" fill="#103951" stroke="url(#gold)" stroke-width="4"/>
+<rect x="346" y="561" width="157" height="58" rx="10" fill="none" stroke="#caa85c" stroke-width="1"/>
+<!-- largo reservado aos dados; piso regular, sem postes nem plantas -->
+<rect x="533" y="548" width="322" height="311" rx="31" fill="#a18b6d" opacity=".35"/>
+<rect x="535" y="540" width="318" height="312" rx="28" fill="url(#stone)" stroke="#ad9570" stroke-width="4"/>
+<rect x="547" y="552" width="294" height="288" rx="21" fill="url(#paver)" stroke="#f0e0bc" stroke-width="3"/>
+<path d="M560 577H828M560 815H828" stroke="#ae946e" stroke-width="2" opacity=".6"/>
+<!-- pequenos detalhes de pavimento nos acessos à praça -->
+<path d="M143 544H230M143 552H230M339 654H504M339 662H504M544 510H642" fill="none" stroke="#eaddbc" stroke-width="2"/>
+</svg>
