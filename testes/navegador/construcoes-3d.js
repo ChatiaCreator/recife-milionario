@@ -40,6 +40,9 @@ async function foto(page) { return (await page.locator('#board3d').screenshot())
       const pp = await page.evaluate(() => window.__jogo.vista3d().prediosPremium());
       const v2 = ['casa', 'casa-colonial', 'centro-comercial', 'sobrado', 'edificio', 'hotel', 'complexo'];
       ok(pp.ligado && v2.every(n => pp.origem[n] === 'premium') && pp.origem.terreno === 'original', 'prédios PC V2 carregados de models/buildings/premium/ ' + JSON.stringify(pp.origem));
+      // Exportação corrigida (PR #39): material fosco nomeado, metal 0, cor linear Float32 RGBA, sem conversão no carregador
+      const malMat = v2.filter(n => { const m = pp.materiais[n]; return !m || m.nome !== 'Recife_Matte_Linear_v1' || m.metal !== 0 || Math.abs(m.aspereza - 0.78) > 0.001 || m.cor !== 'Float32Array/4'; });
+      ok(!malMat.length && !pp.corrigidos.length, 'prédios PC V2 com material fosco nomeado e cor linear, sem conversão dupla ' + (malMat.length ? JSON.stringify(malMat.map(n => [n, pp.materiais[n]])) : '') + (pp.corrigidos.length ? ' convertidos: ' + pp.corrigidos : ''));
     } else {
       const pp = await page.evaluate(() => window.__jogo.vista3d().prediosPremium());
       ok(!pp.ligado && Object.values(pp.origem).every(o => o === 'original'), 'sem ?prediospremium, as construções de sempre');

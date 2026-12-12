@@ -400,9 +400,11 @@ export async function criar(container, op) {
   // Os GLBs V2 vêm sem material (o padrão glTF é metal puro: fica cinza/preto sem reflexo) e com a cor
   // de vértice gravada em sRGB. Aqui: material fosco e cor convertida para linear. Só nas peças sem material.
   const linear = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  function acertarPredioV2(obj) {
+  const predioLegado = {};   // peças V2 que precisaram da correção (arquivos antigos, sem material)
+  function acertarPredioV2(obj, nome) {
     obj.traverse(o => {
-      if (!o.isMesh || o.material.name || o.material.map) return;
+      if (!o.isMesh || o.material.name || o.material.map) return;   // exportação corrigida (PR #39): nada a fazer
+      predioLegado[nome] = true;
       o.material.metalness = 0; o.material.roughness = 0.78;
       const cor = o.geometry.getAttribute('color');
       if (cor && cor.normalized) {
@@ -415,7 +417,7 @@ export async function criar(container, op) {
   const baixar = (nome, cfg) => {
     const v2 = PREDIOS_V2 && cfg.nivel > 0 ? 'models/buildings/premium/' + cfg.arquivo.split('/').pop() : null;
     if (!v2) return carregador.loadAsync(cfg.arquivo).then(g => { if (cfg.nivel !== undefined) origemPredio[nome] = 'original'; return g; });
-    return carregador.loadAsync(v2).then(g => { origemPredio[nome] = 'premium'; acertarPredioV2(g.scene); return g; },
+    return carregador.loadAsync(v2).then(g => { origemPredio[nome] = 'premium'; acertarPredioV2(g.scene, nome); return g; },
       () => carregador.loadAsync(cfg.arquivo).then(g => { origemPredio[nome] = 'original'; return g; }));
   };
   for (const [nome, cfg] of Object.entries(MODELOS)) {
@@ -1258,7 +1260,8 @@ export async function criar(container, op) {
     lancar,
     facesParaCima,
     modelosCarregados: () => Object.keys(modelos),
-    prediosPremium: () => ({ ligado: PREDIOS_V2, origem: { ...origemPredio } }),
+    prediosPremium: () => ({ ligado: PREDIOS_V2, origem: { ...origemPredio }, corrigidos: Object.keys(predioLegado),
+      materiais: Object.fromEntries(Object.keys(origemPredio).filter(n => modelos[n]).map(n => { let m = null; modelos[n].traverse(o => { if (o.isMesh && !m) { const c = o.geometry.getAttribute('color'); m = { nome: o.material.name, metal: o.material.metalness, aspereza: o.material.roughness, cor: c ? c.array.constructor.name + '/' + c.itemSize : null }; } }); return [n, m]; })) }),
     // Para os testes: posição de cada peão no tabuleiro (casa mais próxima) e números do desenho
     casasDosPeoes: () => peoes.map(pe => {
       if (!pe || !pe.g.visible) return null;
