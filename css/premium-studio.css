@@ -104,3 +104,21 @@
  #fimRanking{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){#efeitos .efeito-voando{display:none!important}}
+
+/* Correções da captura real mobile 12/12 — sem alterar a câmera ou a cena 3D. */
+#game.mapa-jogo .barra-principal #roll{
+ background:linear-gradient(180deg,#fff0a4 0%,#ffd35a 48%,#efb636 100%);
+ background-size:100% 100%;background-repeat:no-repeat;background-position:center;
+ padding:8px 14px;box-shadow:inset 0 1px #fff9,0 3px 0 #a66b18,0 4px 9px #001a2b66;
+}
+#game.mapa-jogo #roll::before{background:url('../img/map-ui/dados.svg') center/contain no-repeat}
+@media(max-width:700px) and (orientation:portrait){
+ #game.mapa-jogo #players[data-arranjo="faixa"]{gap:6px;scroll-snap-type:x proximity;scroll-padding-inline:2px}
+ #game.mapa-jogo #players[data-arranjo="faixa"] .player{flex:0 0 calc((100% - 6px)/2);min-width:min(150px,85%);grid-template-columns:30px minmax(0,1fr);grid-auto-rows:auto;gap:3px 6px;padding:6px;align-items:center;scroll-snap-align:start}
+ #game.mapa-jogo #players .player .avatar{width:30px;height:30px;grid-row:1/3}
+ #game.mapa-jogo #players .player b,#game.mapa-jogo #players .player .player-saldo,#game.mapa-jogo #players .player small{white-space:normal;text-overflow:clip;overflow:visible;min-width:0;overflow-wrap:anywhere;line-height:1.25;font-size:11px}
+ #game.mapa-jogo #players .player small{grid-column:1/-1}
+ #game.mapa-jogo #players .player .player-saldo::before{display:none}
+ #game.mapa-jogo #players .player .player-ultima{font-size:11px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+ #game.mapa-jogo #players .player .tags{grid-column:1/-1;white-space:normal}
+}
