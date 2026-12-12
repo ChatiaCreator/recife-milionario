@@ -13,7 +13,7 @@
   const VERSAO = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '';
   // Página antiga guardada no celular (cache) com código novo: faltam peças da página e o jogo travaria.
   // Recarrega uma vez para buscar a página nova.
-  if (['decisao', 'faixaJogada', 'leiloar', 'purchaseInfo'].some(id => !document.getElementById(id))) {
+  if (['decisao', 'faixaJogada', 'leiloar', 'purchaseInfo', 'obra', 'resumoCasa'].some(id => !document.getElementById(id))) {
     let tentou = false;
     try { tentou = sessionStorage.getItem('recife-recarregou') === '1'; sessionStorage.setItem('recife-recarregou', '1'); } catch (e) { }
     if (!tentou) { location.reload(); return; }
@@ -358,8 +358,11 @@
     $('log').replaceChildren(...S.log.slice(0, 30).map(t => el('p', t)));
     atualizarBotoes();
     atualizarCompra();
+    atualizarObra();
+    atualizarResumo();
     atualizarLeilao();
-    $('decisao').classList.toggle('hidden', $('purchase').classList.contains('hidden') && $('auction').classList.contains('hidden'));
+    $('decisao').classList.toggle('hidden', ['purchase', 'obra', 'resumoCasa', 'auction'].every(id => $(id).classList.contains('hidden')));
+    marcarObrasNovas();
     atualizarFaixa();
     atualizarProposta();
     atualizarDetalhe();
@@ -368,7 +371,7 @@
     // Painéis com formulários só são recriados quando algo relevante muda,
     // para não apagar o que você está escolhendo.
     const me = S.players[EU];
-    const nova = JSON.stringify([S.turn, S.phase, !!S.offer, !!S.auction, animando, me.hand, me.used, me.cash, S.owners, S.levels, S.mortgages, S.players.map(p => p.dead)]);
+    const nova = JSON.stringify([S.turn, S.phase, !!S.offer, !!S.auction, animando, me.hand, me.used, me.cash, S.owners, S.levels, S.mortgages, S.players.map(p => p.dead), S.obra]);
     if (nova !== assinatura) { assinatura = nova; atualizarCarteira(); atualizarGestao(); atualizarCartas(); atualizarTroca(); }
   }
 
@@ -478,6 +481,74 @@
     }
   }
 
+  // ---------- Obra: construir na casa onde parou (Gameplay V2 · Etapa 2) ----------
+  // Turbo: ao comprar ou parar no seu imóvel, constrói ali (um nível por vez). Clássico/Resenha/Caos: o painel
+  // aparece quando você para num imóvel seu e as regras normais deixam construir (bairro completo).
+  let obraDispensada = '';
+  const chaveObra = () => S.round + ':' + S.turn + ':' + S.players[S.turn].pos + ':' + (S.levels[S.players[S.turn].pos] || 0);
+  const MOTIVO_OBRA = { maximo: 'Já está no nível máximo (Complexo).', bairro: 'O Complexo exige o bairro completo.', saldo: 'Saldo insuficiente para construir.' };
+  function aluguelComNivel(i, nivel) {
+    const t = Object.assign({}, S, { levels: Object.assign({}, S.levels, { [i]: nivel }) });
+    if (!nivel) delete t.levels[i];
+    return R.aluguel(t, i, S.owners[i]);
+  }
+  let obraVista = -1;
+  function atualizarObra() {
+    const box = $('obra'), info = $('obraInfo'), i = S.players[S.turn].pos, q = PROPS[i];
+    info.replaceChildren();
+    let mostrar = !animando && !esperando && !S.offer && !S.auction && S.phase === 'end' && S.turn === EU && R.quemJoga(S) === EU &&
+      !!q && q.group < 8 && S.owners[i] === EU && !S.players[EU].dead && obraDispensada !== chaveObra();
+    let motivo = null;
+    if (mostrar && S.mode === 'turbo') { motivo = R.motivoSemObra(S, i, EU); if (motivo === 'fora') mostrar = false; }
+    else if (mostrar) mostrar = !!chegada && chegada.quem === EU && chegada.casa === i && R.podeConstruir(S, i, EU);
+    box.classList.toggle('hidden', !mostrar);
+    if (!mostrar) return;
+    const n = S.levels[i] || 0, prox = Math.min(4, n + 1);
+    if (ARTE[i]) { const im = el('img'); im.src = ARTE[i]; im.alt = NOMES[i]; info.append(im); }
+    info.append(el('strong', NOMES[i], 'decisao-casa'));
+    if (motivo === 'maximo') info.append(el('p', 'Nível: ' + ESTAGIOS[n], 'obra-nivel'));
+    else info.append(el('p', 'Nível: ' + ESTAGIOS[n] + ' → ' + ESTAGIOS[prox], 'obra-nivel'),
+      el('p', 'Custo da obra: ' + fmt(q.cost), 'decisao-preco'),
+      el('p', 'Aluguel: ' + fmt(aluguelComNivel(i, n)) + ' → ' + fmt(aluguelComNivel(i, prox)), 'decisao-aluguel'));
+    if (!motivo) info.append(el('p', 'Seu saldo depois da obra: ' + fmt(S.players[EU].cash - q.cost), 'decisao-saldo'));
+    $('construirAqui').textContent = motivo === 'maximo' ? 'Nível máximo' : 'Construir ' + ESTAGIOS[prox];
+    $('construirAqui').disabled = !!motivo;
+    $('construirAqui').dataset.casa = i;
+    $('obraStatus').textContent = motivo ? MOTIVO_OBRA[motivo] : S.mode === 'turbo' ? 'Um nível por vez, enquanto você estiver aqui.' : '';
+    if (obraVista !== S.n && matchMedia('(max-width: 800px)').matches) {
+      obraVista = S.n; requestAnimationFrame(() => $('decisao').scrollIntoView({ block: 'nearest', behavior: reduzido() ? 'auto' : 'smooth' }));
+    }
+  }
+
+  // Resumo do que aconteceu na casa de chegada (todos veem): aluguel pago e para quem, taxa, Sorte/Revés
+  function atualizarResumo() {
+    const box = $('resumoCasa'), pg = S.pagamento;
+    const mostrar = !animando && !S.offer && !S.auction && !!pg && S.phase === 'end' && !!chegada && chegada.quem === S.turn && chegada.casa === pg.casa;
+    box.classList.toggle('hidden', !mostrar);
+    if (!mostrar) { box.replaceChildren(); return; }
+    const Quem = j => j === EU ? 'Você' : S.players[j].name, quem = j => j === EU ? 'você' : S.players[j].name;
+    let t;
+    if (pg.tipo === 'aluguel') t = Quem(pg.de) + ' pagou ' + fmt(pg.valor) + ' de aluguel para ' + quem(pg.para) + ' em ' + NOMES[pg.casa] + '.' + (pg.valor < pg.devido ? ' Faltou dinheiro: o aluguel era ' + fmt(pg.devido) + '.' : '');
+    else if (pg.tipo === 'taxa') t = Quem(pg.de) + ' pagou ' + fmt(pg.valor) + ' de taxa (' + NOMES[pg.casa] + ').';
+    else if (pg.tipo === 'sorte') t = pg.nome + ': ' + quem(pg.para) + ' recebeu ' + fmt(pg.valor) + '.';
+    else t = pg.nome + ': ' + quem(pg.de) + ' pagou ' + fmt(pg.valor) + '.';
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    box.dataset.tipo = pg.tipo;
+    box.dataset.sentido = pg.para === EU ? 'recebeu' : pg.de === EU ? 'pagou' : 'outros';
+    box.textContent = t;
+  }
+
+  // 2D: casa que acabou de ganhar um nível recebe a classe .obra-nova por 1,2 s (o GPT pode animar)
+  let niveisAntes = null;
+  function marcarObrasNovas() {
+    if (niveisAntes) for (let i = 0; i < 40; i++) {
+      if ((S.levels[i] || 0) > (niveisAntes[i] || 0) && casas[i]) {
+        const t = casas[i].el; t.classList.add('obra-nova'); setTimeout(() => t.classList.remove('obra-nova'), 1200);
+      }
+    }
+    niveisAntes = Object.assign({}, S.levels);
+  }
+
   function atualizarLeilao() {
     const box = $('auction'), a = S.auction;
     box.classList.toggle('hidden', !a); box.replaceChildren();
@@ -552,7 +623,8 @@
       botao('Vender construção', () => minha('sell', { tile: i }), ok && R.podeVender(S, i, EU)),
       botao('Hipotecar (+' + fmt(PROPS[i].price / 2) + ')', () => minha('mortgage', { tile: i }), ok && R.podeHipotecar(S, i, EU)),
       botao('Resgatar (' + fmt(R.custoResgate(i)) + ')', () => minha('redeem', { tile: i }), ok && R.podeResgatar(S, i, EU)));
-    if (!ok) box.append(el('small', 'Disponível no seu turno, antes ou depois de jogar os dados.'));
+    if (S.mode === 'turbo') box.append(el('small', 'No Turbo, você constrói quando compra o imóvel ou para nele.'));
+    else if (!ok) box.append(el('small', 'Disponível no seu turno, antes ou depois de jogar os dados.'));
   }
 
   function selectDe(valores, rotulo) {
@@ -708,7 +780,7 @@
     const bots = +$('lobbyBots').value, humanos = sala.lobby.length;
     if (humanos + bots < 2) { avisar('Espere um amigo entrar ou adicione um bot.'); return; }
     const jogadores = [...sala.lobby.map(j => ({ name: j.nome, isBot: false })), ...Array.from({ length: bots }, (_, i) => ({ name: 'Bot ' + (i + 1), isBot: true }))];
-    S = R.criarPartida({ jogadores, mode: $('lobbyModo').value });
+    S = R.criarPartida({ jogadores, mode: $('lobbyModo').value, ajustes: ajustesDeTeste() });
     sala.presenca = jogadores.map((j, i) => j.isBot || i === 0 || !!sala.conns[i]);
     abrirJogo();
   }
@@ -789,7 +861,7 @@
     if (host && !status) {
       const modoAntes = $('lobbyModo') ? $('lobbyModo').value : 'resenha', botsAntes = $('lobbyBots') ? $('lobbyBots').value : '0';
       const modo = el('select'); modo.id = 'lobbyModo';
-      [['classic', 'Clássico (até 40 rodadas)'], ['resenha', 'Resenha (25 rodadas)'], ['chaos', 'Caos Recifense (15 rodadas)']].forEach(([v, t]) => { const o = el('option', t); o.value = v; modo.append(o); });
+      [['classic', 'Clássico (até 40 rodadas)'], ['resenha', 'Resenha (25 rodadas)'], ['chaos', 'Caos Recifense (15 rodadas)'], ['turbo', 'Turbo Recife · novo (15 rodadas)']].forEach(([v, t]) => { const o = el('option', t); o.value = v; modo.append(o); });
       modo.value = modoAntes;
       const bots = el('select'); bots.id = 'lobbyBots';
       for (let n = 0; n <= 8 - sala.lobby.length; n++) { const o = el('option', n === 0 ? 'Sem bots' : n + (n === 1 ? ' bot' : ' bots')); o.value = n; bots.append(o); }
@@ -811,13 +883,13 @@
     const n = +$('count').value;
     const jogadores = Array.from({ length: n }, (_, i) => i === 0 ? { name: nome, isBot: false } : { name: 'Bot ' + i, isBot: true });
     EU = 0; sala = null;
-    S = R.criarPartida({ jogadores, mode: $('mode').value });
+    S = R.criarPartida({ jogadores, mode: $('mode').value, ajustes: ajustesDeTeste() });
     abrirJogo();
   }
 
   function abrirJogo() {
     mostrarTela('game');
-    criarTabuleiro(); assinatura = ''; selecionado = S.players[EU].pos || 1;
+    criarTabuleiro(); assinatura = ''; niveisAntes = null; selecionado = S.players[EU].pos || 1;
     depois();
     if (quer3d()) ligar3d();
   }
@@ -832,6 +904,31 @@
   if (codigoUrl.length === 5) { $('codigoSala').value = codigoUrl; $('convite').textContent = '🎉 Você foi convidado para a sala ' + codigoUrl + '! Digite seu nome e toque em Entrar.'; $('convite').classList.remove('hidden'); }
 
   $('start').onclick = comecar;
+
+  // ---------- Ajustes de teste (Turbo) ----------
+  // Painel escondido para balancear o Turbo jogando: abra o jogo com ?ajustes no endereço.
+  // Fica guardado neste aparelho; numa sala, valem os ajustes de quem cria a sala.
+  const CHAVE_AJUSTES = 'recife-ajustes';
+  const painelAjustes = /[?&#]ajustes\b/.test(location.search + location.hash);
+  function lerAjustes() { try { return JSON.parse(localStorage.getItem(CHAVE_AJUSTES)) || null; } catch (e) { return null; } }
+  function ajustesDeTeste() { return painelAjustes ? lerAjustes() : null; }
+  function mostrarAjustes() {
+    const a = Object.assign({}, R.PADRAO_TURBO, lerAjustes() || {});
+    $('ajDinheiro').value = a.dinheiro; $('ajRodadas').value = a.rodadas; $('ajLeilao').value = Math.round(a.leilao * 100);
+    $('ajDinheiroVer').textContent = R.fmt(a.dinheiro); $('ajRodadasVer').textContent = a.rodadas; $('ajLeilaoVer').textContent = Math.round(a.leilao * 100) + '%';
+  }
+  function guardarAjustes() {
+    const a = { dinheiro: +$('ajDinheiro').value, rodadas: +$('ajRodadas').value, leilao: +$('ajLeilao').value / 100 }, p = R.PADRAO_TURBO;
+    if (a.dinheiro === p.dinheiro && a.rodadas === p.rodadas && a.leilao === p.leilao) localStorage.removeItem(CHAVE_AJUSTES);
+    else localStorage.setItem(CHAVE_AJUSTES, JSON.stringify(a));
+    mostrarAjustes();
+  }
+  if (painelAjustes) {
+    $('ajustes').classList.remove('hidden');
+    ['ajDinheiro', 'ajRodadas', 'ajLeilao'].forEach(id => { $(id).oninput = guardarAjustes; });
+    $('ajPadrao').onclick = () => { localStorage.removeItem(CHAVE_AJUSTES); mostrarAjustes(); };
+    mostrarAjustes();
+  }
   $('resume').onclick = () => {
     const s = lerSave(); if (!s) { avisar('Não foi possível recuperar a partida.'); return; }
     S = s.estado;
@@ -848,6 +945,8 @@
   $('payJail').onclick = () => minha('payJail');
   $('buy').onclick = () => minha('buy');
   $('leiloar').onclick = () => minha('auction');
+  $('construirAqui').onclick = () => minha('build', { tile: +$('construirAqui').dataset.casa });
+  $('pularObra').onclick = () => { obraDispensada = chaveObra(); atualizar(); };
   $('end').onclick = () => minha(S.phase === 'buy' ? 'auction' : 'endTurn');
 
   // Usado pelos testes automáticos

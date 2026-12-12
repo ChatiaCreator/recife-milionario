@@ -47,12 +47,15 @@ Não copiamos dele visual, código, personagens, nomes, mapas, sons nem nenhum o
 | Preços e aluguéis | **Iguais às tabelas atuais** | Não mexer no que já está balanceado |
 | Cronômetro | 20 s para jogar os dados ou decidir a compra; 12 s por lance de leilão. Ao zerar, o jogo faz a ação segura: rola, manda a leilão, desiste do lance ou encerra o turno | Ritmo e fim das esperas |
 | Fim do turno | Automático quando não há nada a decidir (1,5 s para ver o resultado) | Menos toques |
-| Construção | Ao parar no **seu** imóvel, você pode subir um nível ali mesmo. Os níveis 1 a 3 não exigem o bairro completo; o Complexo (nível 4) exige | Evolução progressiva, decisão contextual |
+| Construção | Ao parar no **seu** imóvel, você pode subir um nível ali mesmo. Também vale logo depois de comprar pelo preço cheio. Os níveis 1 a 3 não exigem o bairro completo; o Complexo (nível 4) exige. Um nível por visita | Evolução progressiva, decisão contextual |
+| Leilão | Lance mínimo de 80% do preço (nos outros modos, 50%) | Sem isso, "nunca comprar e esperar o leilão" vencia (simulador) |
 | Bairro completo | Continua dobrando o aluguel do terreno e é exigido para o Complexo | Mantém o valor de fechar bairro |
 | Vitórias | Veja a seção 4 | Mais de um caminho |
 | Viagens e eventos | Veja a seção 5 | Mais estratégia no tabuleiro |
 
 Os números são o ponto de partida. Cada um será ajustado com o simulador (`testes/simular.js`) antes de virar regra. Meta: uma partida de 4 jogadores em 15 a 25 minutos, sem uma estratégia dominante.
+
+**Ideias aproveitadas de outros projetos:** o dinheiro contado na tela, a jogada dos outros marcada, o fim de partida no tabuleiro e o painel de ajustes vieram das notas de "sensação de jogo de tabuleiro" do modelo aberto Claude Code Game Studios (licença MIT). Só aproveitamos as ideias, sem código.
 
 ## 3. Etapas
 
@@ -100,12 +103,32 @@ Esta etapa não muda nenhuma regra; ela prepara a base para as outras.
 - Regra da construção progressiva só no Turbo (seção 2).
 - Os bots aprendem a nova decisão.
 
+**Feito (Etapa 2):**
+- Modo **Turbo Recife** no menu: 15 rodadas, R$ 1.500 mil, preços e aluguéis iguais.
+- Motor: `s.obra` guarda a casa onde dá para construir nesta visita. `motivoSemObra()` explica por que não dá: Complexo sem bairro, saldo curto ou nível máximo. `s.pagamento` registra o último aluguel, taxa, Sorte ou Revés (de quem, para quem, quanto).
+- Tela:
+  - painel `#obra` (nível atual → próximo, custo, aluguel antes → depois, saldo depois, "Agora não");
+  - resumo `#resumoCasa` do que foi pago e para quem;
+  - no 2D, a casa ganha `.obra-nova` por 1,2 s;
+  - no 3D, a construção nova sobe do chão em 0,55 s (sem animação com movimento reduzido).
+- Os bots usam a mesma regra (`podeConstruir`) e constroem de 7 a 18 vezes por partida no Turbo.
+- Clássico, Resenha e Caos: regras idênticas, provado em 360 partidas (`testes/motor.js`). O painel de obra também aparece nesses modos, mas só com o bairro completo, como antes.
+- Balanceamento (simulador, 800 partidas): "só leilão" fica abaixo do justo com 4 ou mais jogadores (14% contra 25% com 4). Com 2 jogadores, o primeiro a jogar vence 58%. A vantagem de quem começa fica para ajustar na Etapa 3 (cronômetro e fim de turno).
+- Teste no navegador: `testes/navegador/turbo-obra.js`.
+- **Painel de ajustes de teste:** abra o jogo com `?ajustes` no fim do endereço (por exemplo `https://chatiacreator.github.io/recife-milionario/?ajustes`). Aparecem controles para o dinheiro inicial, as rodadas e o lance mínimo do leilão do Turbo.
+  - Os valores ficam guardados no aparelho e só valem no Turbo e com o `?ajustes` no endereço. Numa sala, valem os de quem cria.
+  - A partida avisa no histórico que é de teste.
+  - O simulador aceita os mesmos números: `AJUSTES='{"leilao":0.7}' node testes/simular.js 400 4`.
+  - Serve para achar bons números jogando. Um número só vira regra depois de passar no simulador.
+
 ### Etapa 3 · Cronômetro de turno e pagamentos automáticos
 
 - **Cronômetro no motor:** prazo guardado no estado e conferido pelo anfitrião. Todos os aparelhos veem o mesmo tempo, e quem cai não trava a mesa.
   - Fica unificado com a espera de 25 s por desconectado.
 - **Encerrar turno automático** quando não houver nada a decidir.
 - **Pagamentos e recebimentos** animados: a moeda sai de um jogador e vai para o outro.
+- **Dinheiro contado na tela:** o saldo sobe ou desce aos poucos, em degraus, com um som que fica mais agudo a cada degrau. Quem joga acompanha o valor se formando. Com movimento reduzido, mostra direto o valor final.
+- **Jogada dos outros fica marcada:** a última casa onde cada robô ou amigo parou, e o que fez lá (comprou, construiu, pagou), fica destacada até você jogar. Em partidas de 8 no celular, dá para ver o que mudou enquanto você não olhava.
 - **Painel "Faltou dinheiro":** se faltar dinheiro, a pessoa escolhe o que vender ou hipotecar dentro do tempo. Se o tempo acabar, o motor decide como hoje.
 
 ### Etapa 4 · Condições alternativas de vitória (Turbo)
@@ -116,6 +139,14 @@ Vence na hora quem conseguir uma destas condições:
 3. **Senhor dos transportes:** Metrô, Terminal, Aeroporto e Porto, mais um bairro completo.
 
 Se ninguém conseguir até o fim, vence o maior patrimônio, como hoje.
+
+**Fim de partida no tabuleiro:**
+- os imóveis do vencedor acendem;
+- o peão comemora;
+- toca uma musiquinha curta;
+- "Jogar de novo" aparece com um toque, com o mesmo modo e os mesmos jogadores.
+
+A tela de resultado continua existindo, mas vem depois.
 - **Na tela:** um aviso aparece quando alguém está a um imóvel de vencer.
 - **Bots:** passam a considerar essas metas ao comprar e negociar.
 - **Simulador:** confere que as vitórias alternativas acontecem em 30% a 50% das partidas.

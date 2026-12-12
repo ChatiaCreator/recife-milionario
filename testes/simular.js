@@ -5,16 +5,21 @@
  *
  * O jogador 0 pode usar a estratégia "só leilão" (sempre recusa comprar e tenta
  * arrematar barato) para conferir se o leilão continua explorável.
+ *
+ * Ajustes do Turbo (os mesmos do painel ?ajustes), para testar números antes de virar regra:
+ *   AJUSTES='{"dinheiro":1200,"rodadas":12,"leilao":0.7}' node testes/simular.js 400 4
  */
 const R = require('../js/regras.js');
 const Bots = require('../js/bots.js');
 
 const PARTIDAS = +process.argv[2] || 200;
 const JOGADORES = +process.argv[3] || 4;
+const AJUSTES = process.env.AJUSTES ? JSON.parse(process.env.AJUSTES) : undefined;
+if (AJUSTES) console.log('Turbo com ajustes:', JSON.stringify(R.limparAjustes(AJUSTES)));
 const d6 = () => 1 + Math.floor(Math.random() * 6);
 
 function jogar(mode, soLeilao) {
-  let s = R.criarPartida({ jogadores: Array.from({ length: JOGADORES }, (_, i) => ({ name: 'J' + i, isBot: true })), mode });
+  let s = R.criarPartida({ jogadores: Array.from({ length: JOGADORES }, (_, i) => ({ name: 'J' + i, isBot: true })), mode, ajustes: AJUSTES });
   let passos = 0, construcoes = 0, trocas = 0;
   while (s.phase !== 'over' && passos < 20000) {
     passos++;
@@ -35,7 +40,7 @@ function jogar(mode, soLeilao) {
   return { rodadas: s.round, vencedor: s.winner, falidos: s.players.filter(p => p.dead).length, construcoes, trocas };
 }
 
-for (const mode of ['classic', 'resenha', 'chaos']) {
+for (const mode of ['classic', 'resenha', 'chaos', 'turbo']) {
   for (const soLeilao of [false, true]) {
     const res = Array.from({ length: PARTIDAS }, () => jogar(mode, soLeilao));
     const media = k => (res.reduce((t, r) => t + r[k], 0) / res.length).toFixed(1);
