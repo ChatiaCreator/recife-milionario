@@ -122,3 +122,23 @@
  #game.mapa-jogo #players .player .player-ultima{font-size:11px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
  #game.mapa-jogo #players .player .tags{grid-column:1/-1;white-space:normal}
 }
+
+/* Desktop First: acabamento do HUD sem mudar área de jogo ou posicionamento funcional. */
+@media(min-width:1024px) and (min-height:550px){
+ #game.mapa-jogo{background:radial-gradient(ellipse at 50% 39%,#2a5c70 0%,#12364d 47%,#061929 100%)}
+ #game.mapa-jogo #hudTopo{border-color:#c9a65d;background:linear-gradient(180deg,#1d4761 0%,#0b273e 100%);box-shadow:inset 0 1px #fff3,0 3px 12px #0006}
+ #game.mapa-jogo .mesa-tabuleiro .board3d{box-shadow:inset 0 0 0 1px #e2b85c45,0 9px 24px #03152260}
+ #game.mapa-jogo #players[data-arranjo] .player{background:linear-gradient(145deg,#24546c 0%,#102e45 55%,#0a253b 100%);border-top-color:#91b4c5;box-shadow:inset 0 1px #ffffff27,0 4px 10px #03142199}
+ #game.mapa-jogo #players .player.active{background:linear-gradient(145deg,#386174,#153b51 60%,#0b2a40);border-top-color:#ffe18a;box-shadow:inset 0 0 0 1px #e2b85c,0 3px 14px #c9a04c44}
+ #game.mapa-jogo #players .player b{color:#fff3db;font-weight:800}
+ #game.mapa-jogo #players .player .player-saldo{font-weight:800;font-variant-numeric:tabular-nums}
+ #game.mapa-jogo #barraAcoes{background:linear-gradient(#19445e,#0b253b 70%,#071f34);border-top-color:#d7b15f}
+ #game.mapa-jogo .barra-gaveta{background:linear-gradient(180deg,#2d6480,#123a54 53%,#0c2d45);border-color:#a68e59;box-shadow:inset 0 1px #fff2,0 2px 4px #0005}
+ #game.mapa-jogo .barra-gaveta[aria-expanded="true"]{border-color:#ffe18a;box-shadow:inset 0 0 0 1px #e2b85c}
+ #game.mapa-jogo .janela-contextual,#game.mapa-jogo .ficha-casa,#game.mapa-jogo .gaveta{background:linear-gradient(150deg,#1b4761,#0b273e 75%);border-color:#d4a43e;box-shadow:0 14px 38px #0009,inset 0 1px #ffe18a44}
+}
+@media(min-width:1440px) and (min-height:750px){
+ #game.mapa-jogo #players .player b,#game.mapa-jogo #players .player .player-saldo{font-size:14px;line-height:1.25}
+ #game.mapa-jogo .hud-rodada,#game.mapa-jogo #destino{font-size:14px}
+ #game.mapa-jogo .barra-gaveta,#game.mapa-jogo .barra-principal button{font-size:14px}
+}

@@ -8,7 +8,7 @@ Responsabilidade: GPT (direção), Claude/Codex (Three.js).
 Antes de agir, leia studio/STUDIO.md e respeite CLAUDE.md.
 
 ## Procedimento
-Preserve as 40 casas, faixa de nomes, preços, donos e níveis. Cenário só no miolo 9×9 e fora da pista, altura interna até 1,2 casa. Planeje água, pontes e monumentos sem oclusão; luz direcional e preenchimento, sombras econômicas, PBR quando útil. Reutilize geometrias, não importe uma cidade monolítica. Enquadramento frontal mobile e margens dinâmicas de HUD, conforme MAP EXPERIENCE.
+Preserve as 40 casas, faixa de nomes, preços, donos e níveis. Cenário só no miolo 9×9 e fora da pista, altura interna até 1,2 casa. Planeje água, pontes e monumentos sem oclusão; luz direcional e preenchimento, sombras econômicas, PBR quando útil. Reutilize geometrias, não importe uma cidade monolítica. Desktop First: compare câmera 35° e 42° em 1080p, com margens dinâmicas de HUD e pista legível; mantenha enquadramento frontal mobile como fallback. Leia studio/DESKTOP-FIRST.md para metas experimentais de geometria e materiais.
 
 ## Entrega
 Mapa de composição, medidas, lista de GLBs e critérios para integração; sem alteração de regras.

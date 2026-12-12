@@ -2,6 +2,9 @@
 
 Fonte de trabalho comum para GPT, Codex e Claude. Responda em português do Brasil. Leia primeiro CLAUDE.md, este guia, GAMEPLAY_V2.md e, quando disponível no main, MAP_EXPERIENCE.md. A proposta original está no PR #18. Confira o main e os PRs antes de trabalhar.
 
+## Prioridade de plataforma (12/12/2026)
+- **Desktop First**: o lançamento inicial prioriza computador e qualidade visual Premium. Leia [DESKTOP-FIRST.md](DESKTOP-FIRST.md). Mobile é perfil secundário; manter regressão e fallback, sem limitar a arte PC. Metas e orçamentos anteriores abaixo são baseline de compatibilidade; o documento Desktop First define os experimentos premium, sujeitos a teste e aprovação.
+
 ## Contrato
 - GPT: toda direção artística, CSS, imagens, ícones, especificações e criação de modelos. Claude: JS, HTML estrutural, regras, integração, testes. Codex pode executar o papel explicitamente atribuído; não misture funções no mesmo PR sem aprovação.
 - Arte: cartoon 3D premium, Recife e Olinda, paleta #08243D, #17608A, #D4A43E, #FFE18A, #FFF3DB, materiais refinados, sem emojis como arte final. A imagem oficial aprovada é referência principal; se indisponível, registre. Business Tour é inspiração de ritmo e organização, não fonte de assets.

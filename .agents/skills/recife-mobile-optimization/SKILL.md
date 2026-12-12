@@ -8,7 +8,7 @@ Responsabilidade: Claude/Codex (implementação), GPT (limites visuais).
 Antes de agir, leia studio/STUDIO.md e respeite CLAUDE.md.
 
 ## Procedimento
-Meça antes de otimizar: frame time, draw calls, triângulos, memória/texturas e rede. Preserve loader local r187 e fallback 2D. Use instâncias para decoração repetida, materiais compartilhados, texturas limitadas e sombras reduzidas. Meta de 30 FPS móvel e 60 desktop; não trate emulação como prova física. Compare cenas com 8 jogadores e todas as construções. Não degrade leitura da pista.
+Meça antes de otimizar: frame time, draw calls, triângulos, memória/texturas e rede. Preserve loader local r187 e fallback 2D. Use instâncias para decoração repetida, materiais compartilhados, texturas limitadas e sombras reduzidas. Desktop First: preserve qualidade Premium no PC, meta 60 FPS desktop e 30 FPS móvel no perfil reduzido como meta secundária. Leia studio/DESKTOP-FIRST.md; não trate emulação como prova física. Compare cenas com 8 jogadores e todas as construções. Não degrade leitura da pista.
 
 ## Entrega
 Baseline, comparação, gargalo, ação, números medidos e aparelho/perfil usado.

@@ -125,3 +125,12 @@ Medição de referência no navegador de teste (swiftshader, sem placa de vídeo
 3. Anotar a linha "média … · mínimo …" e repetir em cada qualidade (Menu → Qualidade do 3D).
 4. Jogar 2 ou 3 rodadas e anotar o mínimo durante os dados e o peão andando.
 Meta: média ≥ 30 FPS na Equilibrada num aparelho intermediário.
+
+## V0.9.6 — Desktop First (PR #33 integrado)
+
+- PR #33 do GPT entrou sem alteração: `css/premium-studio.css` (acabamento do HUD no computador, letras de 14 px a partir de 1440×750), `studio/DESKTOP-FIRST.md`, `STUDIO.md`, `CHECKLIST.md` e skills.
+- Perfil Premium (computador): mapa de sombra 1024 → 2048 (com `normalBias` para não riscar), filtro anisotrópico 8 → 16 (limitado pela placa), WebGL pede a placa de vídeo de alto desempenho (notebooks com duas placas). Econômico e Equilibrado não mudaram.
+- Teste `mapa-experiencia` agora inclui 2560×1440 (4 jogadores, 3D) e 1280×720 (2 jogadores, 3D): sem falhas.
+- Medição em 1920×1080 e 2560×1440 (navegador de teste, SwiftShader = sem placa de vídeo; vale só como teste funcional, não como FPS real): padrão 63 chamadas / 62 mil triângulos; `?mapapremium` 106 chamadas / 84 mil triângulos. Orçamento do Desktop First: até 150 mil triângulos visíveis.
+- **FPS real:** falta medir num PC com `?fps` (1080p e 1440p), anotando placa de vídeo, navegador, perfil, média e mínimo.
+- **Casario âncora:** a referência `03-casario.png` tem árvores, postes, bancos, vasos e calçada; o Desktop First pede recortar/refazer antes de modelar, ou gerar só pelo prompt de texto. Esta sessão não tem chave do Meshy; a geração fica pendente até o dono liberar o acesso e confirmar os créditos. `glb_status` continua `pendente`.

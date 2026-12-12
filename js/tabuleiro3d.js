@@ -78,12 +78,12 @@ export async function criar(container, op) {
     economico: { pixel: 1, antialias: false, sombras: false, mapaSombra: 0, aniso: 2, piso: 1024, aguaAnimada: false },
     // o que o celular sempre usou
     equilibrado: { pixel: 1.5, antialias: true, sombras: false, mapaSombra: 0, aniso: 4, piso: 1024, aguaAnimada: true },
-    // o que o computador sempre usou
-    premium: { pixel: 2, antialias: true, sombras: true, mapaSombra: 1024, aniso: 8, piso: 2048, aguaAnimada: true },
+    // computador (Desktop First): sombra 2048 mais nítida, filtro de textura no máximo da placa (até 16)
+    premium: { pixel: 2, antialias: true, sombras: true, mapaSombra: 2048, aniso: 16, piso: 2048, aguaAnimada: true },
   };
   const qualidade = PERFIS[op.qualidade] ? op.qualidade : leve ? 'equilibrado' : 'premium';
   const Q = PERFIS[qualidade];
-  const renderer = new THREE.WebGLRenderer({ antialias: Q.antialias, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: Q.antialias, alpha: true, powerPreference: qualidade === 'premium' ? 'high-performance' : 'default' });
   // Sem sombra projetada ficam as sombras de contato (redondas, leves)
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pixel));
   renderer.shadowMap.enabled = Q.sombras;
@@ -114,7 +114,7 @@ export async function criar(container, op) {
   sol.position.set(-6, 14, 8); sol.castShadow = true;
   sol.shadow.mapSize.set(Q.mapaSombra || 1024, Q.mapaSombra || 1024);
   Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
-  sol.shadow.bias = -0.0008;
+  sol.shadow.bias = -0.0008; sol.shadow.normalBias = Q.mapaSombra >= 2048 ? 0.02 : 0;
   cena.add(sol);
 
   const { OrbitControls } = THREE;
