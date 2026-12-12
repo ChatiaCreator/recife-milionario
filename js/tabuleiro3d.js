@@ -387,8 +387,71 @@ export async function criar(container, op) {
   // Só com op.cenario === 'prototipo' (endereço com ?prototipos). Serve para o GPT avaliar composição,
   // enquadramento e materiais; NÃO é a arte final. As 40 casas ficam livres: tudo fica no miolo 9×9,
   // até 1,2 casa de altura, e a área dos dados (à direita, embaixo do rio) fica vazia.
+  // Junta as malhas de um modelo por material: a cor do material vira cor de vértice, então peças que
+  // só diferem na cor (o caso das maquetes) caem no mesmo grupo. Serve também para os GLBs definitivos.
+  const CIMA_Y = new THREE.Vector3(0, 1, 0);
+  function juntarPorMaterial(raiz) {
+    raiz.updateMatrixWorld(true);
+    const baldes = new Map(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), cor = new THREE.Color();
+    const chaveMat = m => [m.type, m.map && m.map.uuid, m.normalMap && m.normalMap.uuid, m.roughnessMap && m.roughnessMap.uuid, m.metalnessMap && m.metalnessMap.uuid,
+      m.emissiveMap && m.emissiveMap.uuid, m.aoMap && m.aoMap.uuid, m.alphaMap && m.alphaMap.uuid, (m.roughness ?? 1).toFixed(2), (m.metalness ?? 0).toFixed(2),
+      m.emissive ? m.emissive.getHexString() : '', m.transparent, m.opacity, m.alphaTest, m.side, m.flatShading].join('|');
+    raiz.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh) return;
+      const g = o.geometry, mats = Array.isArray(o.material) ? o.material : [o.material];
+      const faixas = Array.isArray(o.material) && g.groups.length ? g.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
+      for (const f of faixas) {
+        const m = mats[f.materialIndex]; if (!m) continue;
+        const k = chaveMat(m);
+        if (!baldes.has(k)) baldes.set(k, { mat: m, pedacos: [] });
+        baldes.get(k).pedacos.push({ g, m, mw: o.matrixWorld, f });
+      }
+    });
+    const partes = [];
+    baldes.forEach(({ mat, pedacos }) => {
+      const comNormal = pedacos.every(p => p.g.attributes.normal), comUV = pedacos.every(p => p.g.attributes.uv);
+      let nv = 0, ni = 0;
+      for (const p of pedacos) {
+        const total = p.g.index ? p.g.index.count : p.g.attributes.position.count;
+        p.ini = Math.min(p.f.start, total); p.qtd = Math.min(p.f.count, total - p.ini); nv += p.g.attributes.position.count; ni += p.qtd;
+      }
+      const pos = new Float32Array(nv * 3), nor = comNormal ? new Float32Array(nv * 3) : null, uv = comUV ? new Float32Array(nv * 2) : null;
+      const col = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+      let bv = 0, bi = 0;
+      for (const p of pedacos) {
+        const a = p.g.attributes, n = a.position.count;
+        nm.getNormalMatrix(p.mw);
+        cor.copy(p.m.color || cor.setRGB(1, 1, 1));
+        for (let i = 0; i < n; i++) {
+          v.fromBufferAttribute(a.position, i).applyMatrix4(p.mw); v.toArray(pos, (bv + i) * 3);
+          if (nor) { v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize(); v.toArray(nor, (bv + i) * 3); }
+          if (uv) { uv[(bv + i) * 2] = a.uv.getX(i); uv[(bv + i) * 2 + 1] = a.uv.getY(i); }
+          let r = cor.r, gg = cor.g, b = cor.b;
+          if (a.color) { r *= a.color.getX(i); gg *= a.color.getY(i); b *= a.color.getZ(i); }
+          col[(bv + i) * 3] = r; col[(bv + i) * 3 + 1] = gg; col[(bv + i) * 3 + 2] = b;
+        }
+        const espelho = p.mw.determinant() < 0;   // escala negativa vira as faces: inverte a ordem
+        for (let i = 0; i < p.qtd; i += 3) for (let t = 0; t < 3; t++) {
+          const j = p.ini + i + (espelho ? 2 - t : t);
+          idx[bi++] = bv + (p.g.index ? p.g.index.getX(j) : j);
+        }
+        bv += n;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      if (nor) geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      if (!nor && !mat.flatShading) geo.computeVertexNormals();
+      const m = mat.clone(); m.vertexColors = true; if (m.color) m.color.setRGB(1, 1, 1);
+      partes.push({ geo, mat: m });
+    });
+    return partes;
+  }
+
   // Arquivo que falta ou falha é só pulado. Texturas: basecolor sRGB, normal/roughness sem espaço de cor.
-  const cenarioInfo = { ativo: false, pecas: [], falhas: [], texturas: 0 };
+  const cenarioInfo = { ativo: false, pecas: [], falhas: [], texturas: 0, logo: false };
   let aguaNormal = null;
   if (op.cenario === 'prototipo') montarCenario();
   function montarCenario() {
@@ -437,25 +500,59 @@ export async function criar(container, op) {
       ['galo', -0.15, 3.35, 0, 1.0, 0.9, true],
       ['coqueiro', 3.85, -3.65, 0, 1.15, 1.0, false], ['coqueiro', 3.9, -2.05, 0.8, 1.0, 1.0, false],
       ['coqueiro', -4.0, -1.95, 1.6, 1.05, 1.0, false], ['coqueiro', 4.0, 0.95, 2.4, 1.1, 1.0, false],
-      ['coqueiro', -4.0, 4.0, 0.3, 1.0, 1.0, false], ['coqueiro', 3.95, 2.75, 1.2, 0.95, 1.0, false],
+      ['coqueiro', -4.0, 4.0, 0.3, 1.0, 1.0, false], ['coqueiro', 4.0, 1.95, 1.2, 0.95, 1.0, false],
       ['arvore-tropical', 0.4, -3.85, 0, 1.0, 1.0, false], ['arvore-tropical', -1.85, -3.85, 0.7, 0.95, 1.0, false],
       ['poste', -3.6, 0.78, 0, 0.85, 0.5, false], ['poste', -0.85, 0.78, 0, 0.85, 0.5, false], ['poste', 0.35, -1.2, Math.PI, 0.85, 0.5, false],
-      ['banco', 1.55, 3.7, 0, 0.42, 0.75, false], ['banco', 2.85, 3.7, 0, 0.42, 0.75, false],
+      ['banco', -1.75, 1.05, 0, 0.42, 0.75, false], ['banco', -2.95, 1.05, 0, 0.42, 0.75, false],
       ['vaso', -4.05, 1.0, 0, 0.5, 0.45, false], ['vaso', -0.8, 1.05, 0, 0.5, 0.45, false], ['vaso', 4.05, 3.95, 0, 0.45, 0.4, false],
     ];
-    const arquivos = {};
-    for (const [nome] of PECAS) arquivos[nome] = arquivos[nome] || carregador.loadAsync('models/cenario/prototipos/' + nome + '.glb').then(g => g.scene, () => null);
-    PECAS.forEach(([nome, x, z, giro, alt, larg, sombra]) => arquivos[nome].then(base => {
+    // Cada maquete vira poucas geometrias (uma por material) e cada repetição (coqueiros, postes…)
+    // vira uma instância: 1 chamada de desenho por material de cada modelo, não por peça.
+    const porNome = new Map();
+    for (const p of PECAS) { if (!porNome.has(p[0])) porNome.set(p[0], []); porNome.get(p[0]).push(p); }
+    porNome.forEach((lugares, nome) => carregador.loadAsync('models/cenario/prototipos/' + nome + '.glb').then(g => g.scene, () => null).then(base => {
       if (!vivo) return;
-      if (!base) { if (!cenarioInfo.falhas.includes(nome)) cenarioInfo.falhas.push(nome); return; }
-      const obj = base.clone(), caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
-      const esc = Math.min(alt / (tam.y || 1), larg / (Math.max(tam.x, tam.z) || 1)), c = caixa.getCenter(new THREE.Vector3());
-      obj.scale.setScalar(esc); obj.position.set(-c.x * esc, -caixa.min.y * esc, -c.z * esc);
-      obj.traverse(o => { if (o.isMesh) { o.castShadow = sombra; o.receiveShadow = true; } });
-      const peca = new THREE.Group().add(obj);
-      peca.position.set(x, 0.006, z); peca.rotation.y = giro; peca.userData.peca = nome;
-      grupo.add(peca); cenarioInfo.pecas.push(nome);
+      if (!base) { cenarioInfo.falhas.push(nome); return; }
+      const partes = juntarPorMaterial(base);
+      if (!partes.length) { cenarioInfo.falhas.push(nome); return; }
+      const caixa = new THREE.Box3();
+      partes.forEach(pt => { pt.geo.computeBoundingBox(); caixa.union(pt.geo.boundingBox); });
+      const tam = caixa.getSize(new THREE.Vector3()), c = caixa.getCenter(new THREE.Vector3());
+      const ajuste = new THREE.Matrix4().makeTranslation(-c.x, -caixa.min.y, -c.z);
+      const matrizes = lugares.map(([, x, z, giro, alt, larg]) => {
+        const esc = Math.min(alt / (tam.y || 1), larg / (Math.max(tam.x, tam.z) || 1));
+        return new THREE.Matrix4().compose(new THREE.Vector3(x, 0.006, z), new THREE.Quaternion().setFromAxisAngle(CIMA_Y, giro), new THREE.Vector3(esc, esc, esc)).multiply(ajuste);
+      });
+      const sombra = lugares.some(l => l[6]);
+      for (const pt of partes) {
+        const im = new THREE.InstancedMesh(pt.geo, pt.mat, matrizes.length);
+        matrizes.forEach((m, k) => im.setMatrixAt(k, m));
+        im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
+        im.castShadow = sombra; im.receiveShadow = true; im.userData.peca = nome;
+        grupo.add(im);
+      }
+      lugares.forEach(() => cenarioInfo.pecas.push(nome));
     }));
+    // Logo em área própria (canto de baixo à direita, fora do caminho dos dados), sobre uma placa de pedra:
+    // a grama não cobre o logo. Recorta a margem transparente da imagem para usar a área toda.
+    const LOGO = { x0: 0.45, x1: 3.6, z0: 2.2, z1: 4.3 };
+    chao('pedra-ponte', LOGO.x0 - 0.08, LOGO.x1 + 0.08, LOGO.z0 - 0.08, LOGO.z1 + 0.08, 0.006, 0.6, 0.05);
+    carregarImagem('img/logo.webp').then(im => {
+      if (!vivo || !im) return;
+      const t = document.createElement('canvas'); t.width = im.width; t.height = im.height;
+      const g = t.getContext('2d'); g.drawImage(im, 0, 0);
+      const px = g.getImageData(0, 0, t.width, t.height).data;
+      let x0 = t.width, y0 = t.height, x1 = 0, y1 = 0;
+      for (let y = 0; y < t.height; y += 2) for (let x = 0; x < t.width; x += 2) if (px[(y * t.width + x) * 4 + 3] > 24) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      if (x1 <= x0) { x0 = y0 = 0; x1 = t.width; y1 = t.height; }
+      const lw = x1 - x0 + 2, lh = y1 - y0 + 2, c = document.createElement('canvas');
+      c.width = lw; c.height = lh; c.getContext('2d').drawImage(t, x0, y0, lw, lh, 0, 0, lw, lh);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = anis;
+      const W = LOGO.x1 - LOGO.x0, D = LOGO.z1 - LOGO.z0, esc = Math.min(W / lw, D / lh);
+      const placa = new THREE.Mesh(new THREE.PlaneGeometry(lw * esc, lh * esc), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+      placa.rotation.x = -Math.PI / 2; placa.position.set((LOGO.x0 + LOGO.x1) / 2, 0.06, (LOGO.z0 + LOGO.z1) / 2);
+      placa.name = 'logo-cenario'; grupo.add(placa); cenarioInfo.logo = true;
+    });
     // Moldura do tabuleiro com a madeira do estúdio
     const mad = material('madeira', { color: 0xe0b07a });
     tampo.material = [mad, mad, tampo.material[2], mad, mad, mad];
@@ -962,7 +1059,23 @@ export async function criar(container, op) {
     marcas: () => [...aneis.values()].map(a => a.userData.marca),
     obrasSubindo: () => [...obrasSubindo].map(p => +((p.children.find(o => !o.userData.lote && !o.userData.selo) || { scale: { y: 1 } }).scale.y.toFixed(3))),
     // Para os testes: cenário de teste (maquetes carregadas, faltando e texturas prontas)
-    cenario: () => ({ ...cenarioInfo, pecas: [...cenarioInfo.pecas], falhas: [...cenarioInfo.falhas] }),
+    cenario: () => {
+      // malhas = chamadas de desenho do cenário; sobreLogo = peças cuja caixa invade a placa do logo
+      const g = cena.getObjectByName('cenario-prototipo'), r = { ...cenarioInfo, pecas: [...cenarioInfo.pecas], falhas: [...cenarioInfo.falhas], malhas: 0, sobreLogo: [] };
+      if (!g) return r;
+      const logo = g.getObjectByName('logo-cenario'), zona = logo && new THREE.Box3().setFromObject(logo).expandByScalar(0.02);
+      g.traverse(o => {
+        if (!o.isMesh) return; r.malhas++;
+        if (!zona || !o.isInstancedMesh) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        for (let k = 0; k < o.count; k++) {
+          const b = o.geometry.boundingBox.clone().applyMatrix4(o.getMatrixAt(k, new THREE.Matrix4()));
+          b.min.y = zona.min.y; b.max.y = zona.max.y;   // só a área no chão conta
+          if (b.intersectsBox(zona) && !r.sobreLogo.includes(o.userData.peca)) r.sobreLogo.push(o.userData.peca);
+        }
+      });
+      return r;
+    },
     desempenho: () => ({ triangulos: renderer.info.render.triangles, chamadas: renderer.info.render.calls, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
     destruir() {
       vivo = false; cancelAnimationFrame(quadro); observador.disconnect(); controles.dispose();

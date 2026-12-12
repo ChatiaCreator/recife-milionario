@@ -122,11 +122,14 @@ async function abrir(browser, { ap = devices['iPhone 13'], n = 4, modo = 'resenh
       await ctx.close();
     }
     const { ctx, page, faltando } = await abrir(browser, { ap, visao: '3d', modo: 'turbo', busca: '?prototipos' });
-    await page.waitForFunction(() => { const v = window.__jogo.vista3d(); if (!v || !v.cenario) return false; const c = v.cenario(); return c.pecas.length + c.falhas.length >= 23 && c.texturas >= 18; }, null, { timeout: 120000 }).catch(() => {});
+    await page.waitForFunction(() => { const v = window.__jogo.vista3d(); if (!v || !v.cenario) return false; const c = v.cenario(); return c.pecas.length + c.falhas.length >= 23 && c.texturas >= 18 && c.logo; }, null, { timeout: 120000 }).catch(() => {});
     await page.waitForTimeout(800);
     const c = await page.evaluate(() => window.__jogo.vista3d().cenario());
     ok(c.ativo && c.pecas.length === 23 && !c.falhas.length, nome + ': 23 peças de 11 maquetes no miolo' + (c.falhas.length ? ' (faltou: ' + c.falhas + ')' : ''));
     ok(c.texturas >= 18, nome + ': texturas do chão carregadas (' + c.texturas + ' mapas)');
+    ok(c.logo && !c.sobreLogo.length, nome + ': logo em área própria, sem peça por cima' + (c.sobreLogo.length ? ' (invadem: ' + c.sobreLogo + ')' : ''));
+    // Juntar por material + instanciar repetidas: antes eram 115 malhas (uma por pedaço de cada peça)
+    ok(c.malhas <= 45, nome + ': cenário com poucas chamadas de desenho (' + c.malhas + ' malhas para 23 peças)');
     const tela = await page.evaluate(() => {
       const v = window.__jogo.vista3d(), r = document.getElementById('board3d').getBoundingClientRect();
       const casas = [...Array(40)].map((_, i) => v.casaNaTela(i)).every(([x, y]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
