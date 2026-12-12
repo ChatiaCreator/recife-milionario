@@ -724,7 +724,10 @@ export async function criar(container, op) {
     }
     distGeral = hi;
     camInicial.copy(MIRA_GERAL).addScaledVector(DIR_GERAL, hi);   // as construções se afastam dos nomes vistos daqui
-    if (!pronta) { pronta = true; cam.dist = hi; aplicarCamera(); }
+    // tela mudou de tamanho (girar o celular, rolar a página): na visão geral, a câmera se ajusta na hora, sem animação
+    if (!pronta || (!manual && (foco.modo === 'geral' || movimentoReduzido))) {
+      pronta = true; cam.dist = hi; cam.mira.copy(MIRA_GERAL); cam.giro = Math.atan2(DIR_GERAL.x, DIR_GERAL.z); cam.incl = INCL_GERAL; aplicarCamera();
+    }
     ajustarSelos(); reposicionarPredios();
   }
   function aplicarCamera() {
