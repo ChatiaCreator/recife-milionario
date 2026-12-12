@@ -9,6 +9,15 @@
  */
 (function () {
   'use strict';
+  // Versão dos arquivos (o ?v=… do index.html): o 3D é baixado com a mesma versão, sem misturar com arquivos antigos
+  const VERSAO = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '';
+  // Página antiga guardada no celular (cache) com código novo: faltam peças da página e o jogo travaria.
+  // Recarrega uma vez para buscar a página nova.
+  if (['decisao', 'faixaJogada', 'leiloar', 'purchaseInfo'].some(id => !document.getElementById(id))) {
+    let tentou = false;
+    try { tentou = sessionStorage.getItem('recife-recarregou') === '1'; sessionStorage.setItem('recife-recarregou', '1'); } catch (e) { }
+    if (!tentou) { location.reload(); return; }
+  } else { try { sessionStorage.removeItem('recife-recarregou'); } catch (e) { } }
   const R = window.Regras, Bots = window.Bots;
   const { NOMES, PROPS, IDS, ESTAGIOS, CARTAS, fmt } = R;
   const $ = id => document.getElementById(id);
@@ -69,7 +78,7 @@
     try {
       const teste = document.createElement('canvas');
       if (!(teste.getContext('webgl2') || teste.getContext('webgl'))) throw new Error('sem WebGL');
-      const m = await import(new URL('js/tabuleiro3d.js', document.baseURI).href);
+      const m = await import(new URL('js/tabuleiro3d.js' + (VERSAO ? '?v=' + VERSAO : ''), document.baseURI).href);
       const v = await m.criar(caixa, {
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],

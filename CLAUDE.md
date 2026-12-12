@@ -14,6 +14,7 @@ Regras do combinado:
 - **Mantenha estáveis os nomes de classes e IDs** que o CSS usa (`.tile`, `.player`, `.board`, `#guide`, `#auction`, `#offer`, `#purchase`, `.actions` etc.). Se precisar mudar um, avise o dono para repassar ao GPT.
 - **Imagens novas em `img/`:** ligue cada uma à casa certa (`ARTE` em `js/interface.js`) e tire o emoji provisório (`EMOJI`) daquela casa.
 - **Antes de começar uma tarefa,** traga a versão mais nova do `main`: o dono pode ter subido mudanças do GPT pela interface do GitHub.
+- **A cada atualização que vai para o `main`,** troque o `?v=…` de todos os arquivos no `index.html` (CSS e scripts) pelo mesmo número novo. Sem isso, o celular pode misturar a página guardada (cache) com o código novo, e o jogo trava. O 3D herda esse número sozinho. Se o GPT mudar só o CSS, também vale trocar.
 
 ## Estrutura
 
