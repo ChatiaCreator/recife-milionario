@@ -8,7 +8,7 @@ Responsabilidade: GPT (arte), Claude/Codex (integração).
 Antes de agir, leia studio/STUDIO.md e respeite CLAUDE.md.
 
 ## Procedimento
-Confirme acesso e créditos antes de iniciar tarefa paga; nunca grave chaves. Use referência isolada; mantenha frente +Z, origem central no piso, texturas embutidas 512/1024 e sem Draco conforme loader atual. Inspecione com gltf-transform inspect e validate; verifique bounds, triângulos, normais, materiais e UVs. Registre ID da tarefa, créditos e tamanho em models/LEIA-ME.md. Sem acesso, entregue prompt e marque GLB pendente; não simule conclusão.
+Confirme acesso e créditos antes de iniciar tarefa paga; nunca grave chaves. Use referência isolada; mantenha frente +Z, origem central no piso, texturas embutidas 512/1024; para perfil Premium Desktop, 2048 nas peças principais quando justificado (studio/DESKTOP-FIRST.md) e sem Draco conforme loader atual. Inspecione com gltf-transform inspect e validate; verifique bounds, triângulos, normais, materiais e UVs. Registre ID da tarefa, créditos e tamanho em models/LEIA-ME.md. Sem acesso, entregue prompt e marque GLB pendente; não simule conclusão.
 
 ## Entrega
 GLB validado ou prompt com pendência explícita; ficha técnica e registro.
