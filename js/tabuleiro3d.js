@@ -547,7 +547,8 @@ export async function criar(container, op) {
         im.castShadow = sombra; im.receiveShadow = true; im.userData.peca = id;
         grupo.add(im);
       }
-      if (!/prototipos\//.test(achou.url)) cenarioInfo.definitivos.push(id);
+      if (/candidatos\//.test(achou.url)) cenarioInfo.candidatos.push(id);
+      else if (!/prototipos\//.test(achou.url)) cenarioInfo.definitivos.push(id);
       ls.forEach(() => cenarioInfo.pecas.push(id));
     }));
   }
@@ -601,7 +602,7 @@ export async function criar(container, op) {
   }
 
   // Arquivo que falta ou falha é só pulado. Texturas: basecolor sRGB, normal/roughness sem espaço de cor.
-  const cenarioInfo = { ativo: false, modo: null, pecas: [], falhas: [], definitivos: [], caixas: [], texturas: 0, logo: false, piso: false, agua: false, reservaDados: null, ajuste: AJ };
+  const cenarioInfo = { ativo: false, modo: null, pecas: [], falhas: [], definitivos: [], candidatos: [], caixas: [], texturas: 0, logo: false, piso: false, agua: false, reservaDados: null, ajuste: AJ };
   let aguaNormal = null;
   if (op.cenario === 'prototipo') montarCenario();
   if (PREMIUM) montarPremium();
@@ -708,6 +709,8 @@ export async function criar(container, op) {
       const ativos = new Map(((man && man.assets) || []).map(a => [a.id, a]));
       const arquivos = id => {
         const a = ativos.get(id), l = [];
+        // ?mapapremium&candidatos: o candidato (ex.: casario do Meshy) vem antes de tudo, só para avaliar
+        if (op.candidatos && a && a.candidate_glb) l.push(a.candidate_glb);
         if (a && a.planned_glb && a.glb_status && a.glb_status !== 'pendente') l.push(a.planned_glb);
         l.push((a && a.prototype_glb) || 'models/cenario/prototipos/' + id + '.glb');
         return l;
@@ -1309,7 +1312,7 @@ export async function criar(container, op) {
       const logo = g.getObjectByName('logo-cenario'), zona = logo && new THREE.Box3().setFromObject(logo).expandByScalar(0.02);
       const rd = cenarioInfo.reservaDados;
       r.sobreDados = rd ? [...new Set(cenarioInfo.caixas.filter(c => c.x0 < rd.xmax && c.x1 > rd.xmin && c.z0 < rd.zmax && c.z1 > rd.zmin).map(c => c.id))] : [];
-      r.caixas = cenarioInfo.caixas.map(c => ({ ...c })); r.definitivos = [...cenarioInfo.definitivos];
+      r.caixas = cenarioInfo.caixas.map(c => ({ ...c })); r.definitivos = [...cenarioInfo.definitivos]; r.candidatos = [...cenarioInfo.candidatos];
       g.traverse(o => {
         if (!o.isMesh) return; r.malhas++;
         if (!zona || !o.isInstancedMesh || !o.userData.peca) return;

@@ -66,3 +66,13 @@ Onze maquetes geométricas do GPT (trimesh, materiais PBR sólidos, sem texturas
 | `poste.glb` | 968 | 20 | 3 cópias |
 | `banco.glb` | 284 | 9 | 2 cópias |
 | `vaso.glb` | 1.904 | 36 | 3 cópias |
+
+## Casario do Recife Antigo · candidato Meshy (v1, não aprovado)
+
+Gerado em 12/12/2026 (Meshy text-to-3D, prévia + pintura PBR 2k), a partir do prompt do `studio/DESKTOP-FIRST.md` encurtado para 600 caracteres (`studio/casario-meshy/prompt.txt`). Texturas convertidas para WebP (10,3 MB → 2,3 MB). Só aparece com `?mapapremium&candidatos`; `glb_status` continua `pendente`. Projeto pausado a pedido do dono (Meshy passa a ser usado nos personagens).
+
+| Arquivo | Origem | Triângulos | Texturas | Tamanho | Créditos | Tarefas Meshy |
+|---|---|---:|---|---:|---:|---|
+| `cenario/candidatos/casario-meshy-v1.glb` | text-to-3D, remesh triângulos | 12.000 | 2048 WebP (cor, normal, aspereza) | 2,2 MB | 30 (20 + 10) | prévia `01a26ca8-8690-70bd-a857-497b3d40939e`, pintura `01a26ca9-bbc3-706e-983d-0c097858f30f` |
+
+Observações: frente em +Z, origem no piso, metal ≈ 0. Pela altura (1 casa) fica com 1,34 de largura no envelope de 2,2. Saiu sem o turquesa pedido (3 fachadas ocre e 1 coral). Validador: 0 erros, 1 aviso (tangentes geradas pelo three.js). Capturas em `studio/casario-meshy/`.

@@ -55,7 +55,11 @@
       "prototype_glb": "models/cenario/prototipos/casario.glb",
       "prototype_triangles": 512,
       "prototype_status": "maquete_provisoria_integrada_so_com_?prototipos",
-      "prototype_in_game_verified": true
+      "prototype_in_game_verified": true,
+      "candidate_glb": "models/cenario/candidatos/casario-meshy-v1.glb",
+      "candidate_status": "candidato_meshy_aguardando_aprovacao_GPT_dono",
+      "candidate_triangles": 12000,
+      "candidate_meshy_task": "01a26ca9-bbc3-706e-983d-0c097858f30f"
     },
     {
       "id": "galo",

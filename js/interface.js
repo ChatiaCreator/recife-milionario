@@ -76,6 +76,8 @@
   const numero = k => { const v = parseFloat(BUSCA.get(k)); return Number.isFinite(v) ? v : undefined; };
   // Construções PC V2 (candidatas do GPT, teste): ?prediospremium usa models/buildings/premium/ no Premium do computador
   const PREDIOS_PREMIUM = BUSCA.has('prediospremium');
+  // Modelos candidatos do cenário (ex.: casario do Meshy): só com ?mapapremium&candidatos. Não são arte aprovada.
+  const CANDIDATOS = MAPA_PREMIUM && BUSCA.has('candidatos');
   const AJUSTE_PREMIUM = MAPA_PREMIUM ? { luz: BUSCA.get('luz') || undefined, tom: BUSCA.get('tom') || undefined, exposicao: numero('exposicao'), camera: numero('camera') } : {};
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
@@ -121,7 +123,7 @@
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],
         aoTocarCasa: i => abrirFicha(i),
-        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM,
+        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, candidatos: CANDIDATOS,
       });
       if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
       vista3d = v; desenhar3d();
