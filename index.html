@@ -20,6 +20,7 @@
    encolhe e cresce a cada jogada. Linhas longas viram "…". Peso de id porque as regras do GPT usam #game/#faixaJogada:
    o GPT pode mover estas regras para o css/estilo.css e mudar à vontade. */
 #game.mapa-jogo .mesa-jogadores .player>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#game.mapa-jogo .mesa-jogadores:is([data-arranjo="cantos"],[data-arranjo="laterais"]) .player>:is(b,small),#game.mapa-jogo[data-orientacao="paisagem"] .mesa-jogadores .player>:is(b,small){white-space:normal;overflow-wrap:anywhere}   /* cartão estreito (lados do mapa no computador, coluna do celular deitado) quebra a linha em vez de cortar */
 #game.mapa-jogo .mesa-jogadores .player>.saldo-delta{position:absolute;top:2px;right:4px;overflow:visible;z-index:1;padding:0 4px;border-radius:5px;background:#08243df0}
 @media(max-width:700px) and (orientation:portrait){
  #game.mapa-jogo #faixaJogada{flex-wrap:nowrap}

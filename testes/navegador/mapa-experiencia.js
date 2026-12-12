@@ -20,6 +20,7 @@ const CASOS = [
   { nome: '360 px em pé, 6 jogadores, 3D', ap: celular(360, 640), n: 6, visao: '3d', retrato: true },
   { nome: 'celular deitado 844x390, 4 jogadores, 2D', ap: celular(844, 390), n: 4, visao: '2d' },
   { nome: 'computador 1280x800, 6 jogadores, 2D', ap: { viewport: { width: 1280, height: 800 } }, n: 6, visao: '2d' },
+  { nome: 'computador 1024x600, 4 jogadores, 2D', ap: { viewport: { width: 1024, height: 600 } }, n: 4, visao: '2d' },
   { nome: 'computador 1920x1080, 8 jogadores, 3D', ap: { viewport: { width: 1920, height: 1080 } }, n: 8, visao: '3d' },
 ];
 
@@ -53,6 +54,10 @@ const medir = page => page.evaluate(() => {
     tela: [innerWidth, innerHeight], rola: Math.max(document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth),
     tab, rollNaTela: na(caixa('#roll')), barraNaTela: na(caixa('#barraAcoes')), hudNaTela: na(caixa('#hudTopo')),
     jogadores: document.querySelectorAll('#players .player').length, pequenos: [...new Set(pequenos)].slice(0, 6),
+    arranjo: document.getElementById('players').dataset.arranjo,
+    lugares: [...document.querySelectorAll('#players .player')].map(e => e.dataset.lugar || ''),
+    cartoesSobreMapa: (() => { const t = document.querySelector('.mesa-tabuleiro').getBoundingClientRect(); return [...document.querySelectorAll('#players .player')].filter(e => { const r = e.getBoundingClientRect(); return r.left < t.right - 1 && r.right > t.left + 1 && r.top < t.bottom - 1 && r.bottom > t.top + 1; }).length; })(),
+    cortados: [...document.querySelectorAll('#players .player > :not(.saldo-delta)')].filter(e => e.clientWidth && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent).slice(0, 4),
     antigos: ['.layout', '.right', 'header', '.legend'].filter(q => document.querySelector('#game ' + q) || document.querySelector(q + ':not(#menu *):not(#lobby *)') && document.querySelector(q).offsetParent),
   };
 });
@@ -72,6 +77,14 @@ const aberta = (page, id) => page.evaluate(i => !document.getElementById(i).clas
     ok(m.rollNaTela && m.barraNaTela && m.hudNaTela, '"Jogar dados", barra e HUD na tela sem rolar');
     ok(m.jogadores === c.n, m.jogadores + ' cartões de jogador');
     ok(!m.pequenos.length, 'textos da interface com 11 px ou mais' + (m.pequenos.length ? ': ' + m.pequenos.join(', ') : ''));
+    // M2: no computador os jogadores ficam em volta do mapa (cantos até 4, laterais de 5 a 8); no celular, faixa
+    const pc = m.tela[0] >= 1024 && m.tela[1] >= 550, esperado = !pc ? 'faixa' : c.n <= 4 ? 'cantos' : 'laterais';
+    ok(m.arranjo === esperado, 'jogadores em "' + m.arranjo + '" (esperado ' + esperado + ')');
+    if (pc) {
+      ok(m.lugares.every(l => l) && new Set(m.lugares).size === c.n, 'cada cartão tem o seu lugar: ' + m.lugares.join(' '));
+      ok(!m.cartoesSobreMapa, 'cartões dos jogadores fora do mapa' + (m.cartoesSobreMapa ? ' (' + m.cartoesSobreMapa + ' por cima)' : ''));
+    }
+    ok(!m.cortados.length, 'nome e dinheiro dos jogadores sem corte' + (m.cortados.length ? ': ' + m.cortados.join(' | ') : ''));
     ok(!m.antigos.length, 'colunas antigas removidas' + (m.antigos.length ? ': ' + m.antigos : ''));
     await page.screenshot({ path: OUT + c.nome.replace(/\W+/g, '-') + '.png' });
 
@@ -138,9 +151,7 @@ const aberta = (page, id) => page.evaluate(i => !document.getElementById(i).clas
     ok(d.botao, '"Comprar" visível dentro da janela, sem rolar');
     ok(/Decida/.test(d.espera), 'barra avisa "' + d.espera + '" no lugar dos botões');
     const depois = await alturas();
-    // No computador os cartões ainda ficam numa faixa acima do mapa e podem ganhar uma linha (etiquetas):
-    // o M2 os leva para os cantos (data-arranjo) e então esta conferência vale para todas as telas.
-    if (c.retrato || c.ap.isMobile) ok(Math.abs(d.altura - altura) < 1, 'o tabuleiro não muda de tamanho durante a jogada (' + Math.round(altura) + ' → ' + Math.round(d.altura) + ' px)' + (antes === depois ? '' : ' [' + antes + ' → ' + depois + ']'));
+    ok(Math.abs(d.altura - altura) < 1, 'o tabuleiro não muda de tamanho durante a jogada (' + Math.round(altura) + ' → ' + Math.round(d.altura) + ' px)' + (antes === depois ? '' : ' [' + antes + ' → ' + depois + ']'));
     await page.screenshot({ path: OUT + c.nome.replace(/\W+/g, '-') + '-decisao.png' });
     await ctx.close();
   }
