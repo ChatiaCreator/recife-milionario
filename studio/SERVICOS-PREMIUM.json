@@ -1,0 +1,44 @@
+[
+  {
+    "index": 5,
+    "nome": "Metrô",
+    "arquivo": "img/servicos-premium/metro.svg",
+    "status": "arte_vetorial_proposta",
+    "origem": "SVG original criado pelo GPT"
+  },
+  {
+    "index": 15,
+    "nome": "Terminal Integrado",
+    "arquivo": "img/servicos-premium/terminal.svg",
+    "status": "arte_vetorial_proposta",
+    "origem": "SVG original criado pelo GPT"
+  },
+  {
+    "index": 25,
+    "nome": "Aeroporto",
+    "arquivo": "img/servicos-premium/aeroporto.svg",
+    "status": "arte_vetorial_proposta",
+    "origem": "SVG original criado pelo GPT"
+  },
+  {
+    "index": 35,
+    "nome": "Porto",
+    "arquivo": "img/servicos-premium/porto.svg",
+    "status": "arte_vetorial_proposta",
+    "origem": "SVG original criado pelo GPT"
+  },
+  {
+    "index": 12,
+    "nome": "Energia",
+    "arquivo": "img/servicos-premium/energia.svg",
+    "status": "arte_vetorial_proposta",
+    "origem": "SVG original criado pelo GPT"
+  },
+  {
+    "index": 28,
+    "nome": "Água",
+    "arquivo": "img/servicos-premium/agua.svg",
+    "status": "arte_vetorial_proposta",
+    "origem": "SVG original criado pelo GPT"
+  }
+]
