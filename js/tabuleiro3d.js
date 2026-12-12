@@ -70,11 +70,23 @@ export async function criar(container, op) {
   const movimentoReduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- Cena ----------
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  // Celular: menos pixels e sem sombras projetadas (ficam as sombras de contato, que são leves)
+  // `leve` = celular (câmera mais de cima). A qualidade gráfica é separada: três perfis, escolhidos no menu
+  // (op.qualidade) ou automático (celular = equilibrado, computador = premium, como sempre foi).
   const leve = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, leve ? 1.5 : 2));
-  renderer.shadowMap.enabled = !leve;
+  const PERFIS = {
+    // menos pixels, sem serrilhado suave, sem sombra projetada, água parada, piso 1024
+    economico: { pixel: 1, antialias: false, sombras: false, mapaSombra: 0, aniso: 2, piso: 1024, aguaAnimada: false },
+    // o que o celular sempre usou
+    equilibrado: { pixel: 1.5, antialias: true, sombras: false, mapaSombra: 0, aniso: 4, piso: 1024, aguaAnimada: true },
+    // o que o computador sempre usou
+    premium: { pixel: 2, antialias: true, sombras: true, mapaSombra: 1024, aniso: 8, piso: 2048, aguaAnimada: true },
+  };
+  const qualidade = PERFIS[op.qualidade] ? op.qualidade : leve ? 'equilibrado' : 'premium';
+  const Q = PERFIS[qualidade];
+  const renderer = new THREE.WebGLRenderer({ antialias: Q.antialias, alpha: true });
+  // Sem sombra projetada ficam as sombras de contato (redondas, leves)
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pixel));
+  renderer.shadowMap.enabled = Q.sombras;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.className = 'board3d-canvas';
@@ -100,7 +112,7 @@ export async function criar(container, op) {
   cena.add(quente ? new THREE.HemisphereLight(0xd9efff, 0x526775, 1.15) : new THREE.HemisphereLight(0xfff6e0, 0x284860, 1.6));
   const sol = new THREE.DirectionalLight(quente ? 0xfff1dc : 0xffffff, quente ? 2.4 : 2.2);
   sol.position.set(-6, 14, 8); sol.castShadow = true;
-  sol.shadow.mapSize.set(1024, 1024);
+  sol.shadow.mapSize.set(Q.mapaSombra || 1024, Q.mapaSombra || 1024);
   Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
   sol.shadow.bias = -0.0008;
   cena.add(sol);
@@ -113,7 +125,7 @@ export async function criar(container, op) {
   // ---------- Tampo do tabuleiro ----------
   // Nítido no celular: as casas ficam em 4 faixas com textura própria (cerca de 360 px por casa,
   // o dobro de antes) e a ilustração do centro tem a sua, sem ser reduzida junto com as casas.
-  const maxAniso = Math.min(leve ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy());
   const madeira = new THREE.MeshStandardMaterial({ color: 0x9b6525, roughness: 0.7 });
   const tampo = new THREE.Mesh(new THREE.BoxGeometry(LADO, 0.3, LADO),
     [madeira, madeira, new THREE.MeshStandardMaterial({ color: 0xc99a45, roughness: 0.8 }), madeira, madeira, madeira]);
@@ -507,9 +519,32 @@ export async function criar(container, op) {
       ls.forEach(() => cenarioInfo.pecas.push(id));
     }));
   }
+  function mosaicoDoLogo(logo, W, D) {
+    const LADO_P = 0.032, nx = Math.round(W / LADO_P), nz = Math.round(D / LADO_P), P = 12;
+    const peq = document.createElement('canvas'); peq.width = nx; peq.height = nz;
+    const g = peq.getContext('2d');
+    g.fillStyle = '#1d5f7a'; g.fillRect(0, 0, nx, nz);              // moldura azul
+    g.fillStyle = '#d4a43e'; g.fillRect(1, 1, nx - 2, nz - 2);      // filete dourado
+    g.fillStyle = '#efe3c8'; g.fillRect(2, 2, nx - 4, nz - 4);      // fundo marfim
+    const m = 4, esc = Math.min((nx - 2 * m) / logo.width, (nz - 2 * m) / logo.height), lw = logo.width * esc, lh = logo.height * esc;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(logo, (nx - lw) / 2, (nz - lh) / 2, lw, lh);
+    const px = g.getImageData(0, 0, nx, nz).data;
+    const grande = document.createElement('canvas'); grande.width = nx * P; grande.height = nz * P;
+    const G = grande.getContext('2d');
+    G.fillStyle = '#9a8868'; G.fillRect(0, 0, grande.width, grande.height);   // rejunte
+    for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+      const k = (z * nx + x) * 4, v = (((x * 73856093) ^ (z * 19349663)) >>> 0) % 17 - 8;   // variação fixa por pastilha
+      G.fillStyle = 'rgb(' + Math.max(0, Math.min(255, px[k] + v)) + ',' + Math.max(0, Math.min(255, px[k + 1] + v)) + ',' + Math.max(0, Math.min(255, px[k + 2] + v)) + ')';
+      G.fillRect(x * P + 1, z * P + 1, P - 1.6, P - 1.6);
+    }
+    return grande;
+  }
   // Logo oficial deitado num plano próprio, com a proporção real, centrado em (cx, cz) e cabendo em W × D.
   // Recorta a margem transparente da imagem para usar a área toda.
-  function placaLogo(grupo, cx, cz, W, D, y) {
+  // Com `mosaico`, vira um painel de pastilhas no piso (W × D inteiro): o logo é reduzido a uma grade de
+  // pastilhas de ~3 cm, cada uma com a cor média do pedaço, leve variação de tom e rejunte.
+  function placaLogo(grupo, cx, cz, W, D, y, mosaico) {
     carregarImagem('img/logo.webp').then(im => {
       if (!vivo || !im) return;
       const t = document.createElement('canvas'); t.width = im.width; t.height = im.height;
@@ -521,8 +556,13 @@ export async function criar(container, op) {
       const lw = x1 - x0 + 2, lh = y1 - y0 + 2, c = document.createElement('canvas');
       c.width = lw; c.height = lh; c.getContext('2d').drawImage(t, x0, y0, lw, lh, 0, 0, lw, lh);
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
-      const esc = Math.min(W / lw, D / lh);
-      const placa = new THREE.Mesh(new THREE.PlaneGeometry(lw * esc, lh * esc), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+      if (mosaico) tex.image = mosaicoDoLogo(c, W, D), tex.needsUpdate = true;
+      const esc = mosaico ? 1 : Math.min(W / lw, D / lh), pw = mosaico ? W : lw * esc, pd = mosaico ? D : lh * esc;
+      const placa = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), mosaico
+        ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0 })
+        : new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+      placa.receiveShadow = !!mosaico;
+      if (mosaico) placa.userData.pastilhas = Math.round(W / 0.032) * Math.round(D / 0.032);
       placa.rotation.x = -Math.PI / 2; placa.position.set(cx, y, cz);
       placa.name = 'logo-cenario'; grupo.add(placa); cenarioInfo.logo = true;
     });
@@ -537,7 +577,7 @@ export async function criar(container, op) {
     cenarioInfo.ativo = true; cenarioInfo.modo = 'prototipo';
     const grupo = new THREE.Group(); grupo.name = 'cenario-miolo'; cena.add(grupo);
     const texLoader = new THREE.TextureLoader();
-    const anis = Math.min(leve ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
+    const anis = maxAniso;
     const carregarTex = (arq, cor) => {
       const t = texLoader.load('img/textures/' + arq + '.webp', () => { cenarioInfo.texturas++; });
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anis;
@@ -579,18 +619,17 @@ export async function criar(container, op) {
       ['galo', -0.15, 3.35, 0, 1.0, 0.9, true],
       ['coqueiro', 3.85, -3.65, 0, 1.15, 1.0, false], ['coqueiro', 3.9, -2.05, 0.8, 1.0, 1.0, false],
       ['coqueiro', -4.0, -1.95, 1.6, 1.05, 1.0, false], ['coqueiro', 4.0, 0.95, 2.4, 1.1, 1.0, false],
-      ['coqueiro', -4.0, 4.0, 0.3, 1.0, 1.0, false], ['coqueiro', 4.0, 1.95, 1.2, 0.95, 1.0, false],
+      ['coqueiro', -4.0, 4.0, 0.3, 1.0, 1.0, false], ['coqueiro', 4.05, 1.6, 1.2, 0.95, 1.0, false],
       ['arvore-tropical', 0.4, -3.85, 0, 1.0, 1.0, false], ['arvore-tropical', -1.85, -3.85, 0.7, 0.95, 1.0, false],
       ['poste', -3.6, 0.78, 0, 0.85, 0.5, false], ['poste', -0.85, 0.78, 0, 0.85, 0.5, false], ['poste', 0.35, -1.2, Math.PI, 0.85, 0.5, false],
       ['banco', -1.75, 1.05, 0, 0.42, 0.75, false], ['banco', -2.95, 1.05, 0, 0.42, 0.75, false],
       ['vaso', -4.05, 1.0, 0, 0.5, 0.45, false], ['vaso', -0.8, 1.05, 0, 0.5, 0.45, false], ['vaso', 4.05, 3.95, 0, 0.45, 0.4, false],
     ];
     colocarPecas(grupo, PECAS.map(([id, x, z, giro, alt, larg, sombra]) => ({ id, x, z, giro, alt, larg, sombra })), id => ['models/cenario/prototipos/' + id + '.glb']);
-    // Logo em área própria (canto de baixo à direita, fora do caminho dos dados), sobre uma placa de pedra:
-    // a grama não cobre o logo. Recorta a margem transparente da imagem para usar a área toda.
+    // Logo em mosaico no piso (canto de baixo à direita, fora do repouso dos dados), rente ao chão:
+    // a grama não cobre o logo.
     const LOGO = { x0: 0.45, x1: 3.6, z0: 2.2, z1: 4.3 };
-    chao('pedra-ponte', LOGO.x0 - 0.08, LOGO.x1 + 0.08, LOGO.z0 - 0.08, LOGO.z1 + 0.08, 0.006, 0.6, 0.05);
-    placaLogo(grupo, (LOGO.x0 + LOGO.x1) / 2, (LOGO.z0 + LOGO.z1) / 2, LOGO.x1 - LOGO.x0, LOGO.z1 - LOGO.z0, 0.06);
+    placaLogo(grupo, (LOGO.x0 + LOGO.x1) / 2, (LOGO.z0 + LOGO.z1) / 2, LOGO.x1 - LOGO.x0, LOGO.z1 - LOGO.z0, 0.009, true);
     // Moldura do tabuleiro com a madeira do estúdio
     const mad = material('madeira', { color: 0xe0b07a });
     tampo.material = [mad, mad, tampo.material[2], mad, mad, mad];
@@ -619,7 +658,7 @@ export async function criar(container, op) {
         const im = await carregarImagem(url); URL.revokeObjectURL(url);
         if (!vivo) return;
         if (im) {
-          const res = leve ? 1024 : 2048, c = document.createElement('canvas'); c.width = c.height = res;
+          const res = Q.piso, c = document.createElement('canvas'); c.width = c.height = res;
           c.getContext('2d').drawImage(im, 0, 0, res, res);
           const tex = new THREE.CanvasTexture(c);
           tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.anisotropy = maxAniso;
@@ -642,7 +681,7 @@ export async function criar(container, op) {
         return l;
       };
       colocarPecas(grupo, (comp.pieces || []).map(p => ({ id: p.id, x: p.x, z: p.z, giro: typeof p.rotation === 'number' ? p.rotation : null,
-        alt: p.maxHeight, larg: p.maxWidth, fundo: p.maxDepth, sombra: p.maxHeight >= 0.5 })), arquivos, leve);
+        alt: p.maxHeight, larg: p.maxWidth, fundo: p.maxDepth, sombra: p.maxHeight >= 0.5 })), arquivos, !Q.sombras);
     });
     // Moldura de madeira acetinada; as casas (nomes e preços) não passam pelo ajuste de tom
     const tl = new THREE.TextureLoader();
@@ -1148,7 +1187,7 @@ export async function criar(container, op) {
     animarPeoes(agora, dt);
     animarDados(agora);
     animarObras(agora);
-    if (aguaNormal && !movimentoReduzido) aguaNormal.offset.x = (aguaNormal.offset.x + dt * 0.03) % 1;   // correnteza leve do rio
+    if (aguaNormal && Q.aguaAnimada && !movimentoReduzido) aguaNormal.offset.x = (aguaNormal.offset.x + dt * 0.03) % 1;   // correnteza leve do rio
     renderer.render(cena, camera);
   }
   quadro = requestAnimationFrame(laco);
@@ -1200,7 +1239,9 @@ export async function criar(container, op) {
       });
       return r;
     },
-    desempenho: () => ({ triangulos: renderer.info.render.triangles, chamadas: renderer.info.render.calls, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
+    qualidade: () => qualidade,
+    logoMosaico: () => { const g = cena.getObjectByName('logo-cenario'); return g && g.userData.pastilhas ? { pastilhas: g.userData.pastilhas, altura: +g.position.y.toFixed(3) } : null; },
+    desempenho: () => ({ pixel: renderer.getPixelRatio(), sombras: renderer.shadowMap.enabled, triangulos: renderer.info.render.triangles, chamadas: renderer.info.render.calls, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
     destruir() {
       vivo = false; cancelAnimationFrame(quadro); observador.disconnect(); controles.dispose();
       renderer.domElement.removeEventListener('pointerdown', aoBaixar);

@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recife Milionário • V0.5</title>
 <!-- ?v=… muda a cada atualização: o celular nunca mistura a página nova com arquivos antigos guardados (cache) -->
-<link rel="stylesheet" href="css/estilo.css?v=0.9.3">
+<link rel="stylesheet" href="css/estilo.css?v=0.9.4">
 <!-- Complemento do Premium Game Studio (GPT): avatares, cartas, efeitos, vitória, menu e lobby. Vem depois do estilo.css. -->
-<link rel="stylesheet" href="css/premium-studio.css?v=0.9.3">
+<link rel="stylesheet" href="css/premium-studio.css?v=0.9.4">
 <!-- Estilo provisório da Etapa 3, só para funcionar. :where() não pesa nada: qualquer regra do css/estilo.css (GPT) vence. -->
 <style id="estilo-provisorio">
 /* M1: a faixa de jogadores fica numa linha só (com rolagem), sem herdar o flex-wrap antigo de .players no celular. Peso de uma classe: qualquer regra .mapa-jogo do GPT vence. */
@@ -21,6 +21,7 @@
    o GPT pode mover estas regras para o css/estilo.css e mudar à vontade. */
 #game.mapa-jogo .mesa-jogadores .player>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #game.mapa-jogo .mesa-jogadores:is([data-arranjo="cantos"],[data-arranjo="laterais"]) .player>:is(b,small),#game.mapa-jogo[data-orientacao="paisagem"] .mesa-jogadores .player>:is(b,small){white-space:normal;overflow-wrap:anywhere}   /* cartão estreito (lados do mapa no computador, coluna do celular deitado) quebra a linha em vez de cortar */
+:where(#medidorFps){position:fixed;left:6px;top:calc(env(safe-area-inset-top) + 6px);z-index:9999;padding:4px 8px;border-radius:6px;background:#04121fe0;color:#e7f5ff;font:600 12px/1.35 system-ui,sans-serif;pointer-events:none;white-space:pre}   /* ?fps: medidor para teste em aparelho real */
 #game.mapa-jogo .mesa-jogadores .player>.saldo-delta{position:absolute;top:2px;right:4px;overflow:visible;z-index:1;padding:0 4px;border-radius:5px;background:#08243df0}
 @media(max-width:700px) and (orientation:portrait){
  #game.mapa-jogo #faixaJogada{flex-wrap:nowrap}
@@ -206,6 +207,7 @@
   <aside id="gavetaMenu" class="gaveta hidden" aria-label="Menu"><button class="ficha-fechar gaveta-fechar" aria-label="Fechar">×</button><h3 class="gaveta-titulo" tabindex="-1">Menu</h3>
     <button id="toMenu">Sair para o menu</button>
     <label class="gaveta-opcao">Velocidade dos bots <select id="speed"><option value="normal">Normal</option><option value="fast">Rápida</option></select></label>
+    <label class="gaveta-opcao">Qualidade do 3D <select id="qualidade"><option value="auto">Automática</option><option value="economico">Econômica</option><option value="equilibrado">Equilibrada</option><option value="premium">Premium</option></select></label>
     <details><summary>Como jogar</summary>
         <p>1. Jogue os dados. 2. Compre o imóvel livre ou recuse: ele vai a leilão entre os outros jogadores (quem recusou fica de fora), com lance inicial mínimo de metade do preço. 3. Pague aluguel se o imóvel for de outro jogador. 4. Complete um grupo para construir. 5. Encerre seu turno.</p>
         <p><b>Delegacia:</b> pague a fiança de R$ 50.000 antes de jogar ou tente tirar dupla. Na 3ª tentativa sem dupla, a fiança é cobrada e você anda.</p>
@@ -235,10 +237,10 @@
 </main>
 <div id="aviso" class="hidden" role="alert"></div>
 
-<script src="js/vendor/peerjs.min.js?v=0.9.3"></script>
-<script src="js/regras.js?v=0.9.3"></script>
-<script src="js/bots.js?v=0.9.3"></script>
-<script src="js/rede.js?v=0.9.3"></script>
-<script src="js/interface.js?v=0.9.3"></script>
+<script src="js/vendor/peerjs.min.js?v=0.9.4"></script>
+<script src="js/regras.js?v=0.9.4"></script>
+<script src="js/bots.js?v=0.9.4"></script>
+<script src="js/rede.js?v=0.9.4"></script>
+<script src="js/interface.js?v=0.9.4"></script>
 </body>
 </html>
