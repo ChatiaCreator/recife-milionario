@@ -112,8 +112,8 @@
     },
     {
       "id": "coqueiro",
-      "x": -3.95,
-      "z": -3.7,
+      "x": -4.08,
+      "z": -4.02,
       "maxHeight": 1.05,
       "maxWidth": 0.65,
       "maxDepth": 0.65,
@@ -121,8 +121,8 @@
     },
     {
       "id": "coqueiro",
-      "x": 3.95,
-      "z": -3.7,
+      "x": 4.05,
+      "z": -4.02,
       "maxHeight": 1.05,
       "maxWidth": 0.65,
       "maxDepth": 0.65,

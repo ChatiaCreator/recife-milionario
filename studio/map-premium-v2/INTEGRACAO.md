@@ -18,3 +18,6 @@ A captura mostra pouco volume. Testar presets a 25°, 35° e 42° da vertical, s
 Reduzir draw calls com instâncias e materiais compartilhados; medir sem cenário/com cenário no mesmo aparelho. Meta inicial incremental: cenário <= 35 chamadas de desenho extras em mobile (não resultado medido), 30 FPS em aparelho intermediário; 60 FPS desktop como meta. Priorizar legibilidade. 15 mil tris por modelo, até 150 mil no cenário; decoração 300–2000. Validar com gltf-transform validate, registrar malhas, materiais e texturas. Não prometer FPS antes de medir.
 ## Aceite
 Comparar capturas com imagem oficial e captura V0.9.1 em 360/390/430, desktop 1280/1920, 2/4/6/8 jogadores e 2D. Verificar logo, carta, dados, casa ativa e pista; sem oclusão ou regressão. Testes do estúdio e mapa-experiencia/camera-3d/construcoes-3d/fluxo-jogada/etapa3-turbo. Manter M2 em PR independente. Atualizar ?v= quando integrar. A aprovação artística exige novos GLBs e validação em jogo real.
+
+## Verificação estática executada pelo GPT
+15 volumes retangulares propostos: 0 interseções entre volumes, 0 fora do miolo, 0 na reserva retangular dos dados. Dois coqueiros foram reposicionados após a primeira verificação. Isto não valida geometria real, projeção da câmera, trajetória completa ou renderização do SVG.
