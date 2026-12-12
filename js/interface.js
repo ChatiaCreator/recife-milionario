@@ -130,7 +130,11 @@
   });
   // ?fps: medidor na tela para testar em aparelho real (FPS agora, média e mínimo dos últimos 10 s)
   if (BUSCA.has('fps')) {
-    const m = document.createElement('div'); m.id = 'medidorFps'; m.setAttribute('aria-hidden', 'true'); document.body.append(m);
+    const m = document.createElement('div'); m.id = 'medidorFps'; m.setAttribute('aria-hidden', 'true'); m.title = 'Clique para mudar de canto';
+    // começa no meio do topo (não cobre o Menu nem "Jogar dados"); cada clique leva ao próximo canto
+    const CANTOS = ['n', 'ne', 'se', 'so', 'no']; m.dataset.canto = 'n';
+    m.addEventListener('click', () => { m.dataset.canto = CANTOS[(CANTOS.indexOf(m.dataset.canto) + 1) % CANTOS.length]; });
+    document.body.append(m);
     let quadros = 0, t0 = performance.now();
     const ultimos = [];
     const contar = agora => {

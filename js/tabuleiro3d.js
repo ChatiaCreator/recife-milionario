@@ -1064,8 +1064,8 @@ export async function criar(container, op) {
   // e amortecido a cada quadro (sem cortes nem tremidas).
   // Se a pessoa girar ou der zoom com o dedo, a câmera automática pausa até a próxima rolagem de dados.
   // Com "movimento reduzido" no aparelho, a câmera fica parada na visão geral.
-  const MIRA_GERAL = controles.target.clone();
-  const DIR_GERAL = camera.position.clone().sub(MIRA_GERAL).normalize();
+  const MIRA_BASE = controles.target.clone(), MIRA_GERAL = MIRA_BASE.clone();   // MIRA_GERAL é recentrada em enquadrar()
+  const DIR_GERAL = camera.position.clone().sub(MIRA_BASE).normalize();
   const INCL_GERAL = Math.acos(DIR_GERAL.y);       // ângulo a partir da vertical
   const INCL_PERTO = 0.52;                         // ~30° da vertical: efeito maquete sem o peão cobrir o nome da casa
   const MIRA_DENTRO = 1.5;                         // a mira entra no tabuleiro: a casa fica embaixo e a tela não sobra vazia
@@ -1087,14 +1087,27 @@ export async function criar(container, op) {
   const camTeste = camera.clone();
   function enquadrar() {
     camTeste.aspect = camera.aspect; camTeste.updateProjectionMatrix();
-    const cantos = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3(x * LADO / 2, 0, z * LADO / 2));
-    let lo = 5, hi = 40;
-    for (let k = 0; k < 24; k++) {
-      const d = (lo + hi) / 2;
-      camTeste.position.copy(MIRA_GERAL).addScaledVector(DIR_GERAL, d); camTeste.lookAt(MIRA_GERAL); camTeste.updateMatrixWorld();
-      const cabe = cantos.every(c => { const p = c.clone().project(camTeste); return Math.abs(p.x) <= 0.96 && Math.abs(p.y) <= 0.94; });
-      if (cabe) hi = d; else lo = d;
-    }
+    // os 4 cantos do tampo + a fileira de trás na altura de um prédio/peão (não pode cortar em cima)
+    const cantos = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3(x * LADO / 2, 0, z * LADO / 2))
+      .concat([-1, 1].map(x => new THREE.Vector3(x * (LADO / 2 - 0.55), 0.9, -LADO / 2 + 0.55)));
+    const v = new THREE.Vector3(), mira = new THREE.Vector3();
+    const distancia = mz => {
+      mira.set(MIRA_BASE.x, 0, mz);
+      let lo = 5, hi = 40;
+      for (let k = 0; k < 22; k++) {
+        const d = (lo + hi) / 2;
+        camTeste.position.copy(mira).addScaledVector(DIR_GERAL, d); camTeste.lookAt(mira); camTeste.updateMatrixWorld();
+        const cabe = cantos.every(c => { v.copy(c).project(camTeste); return Math.abs(v.x) <= 0.96 && Math.abs(v.y) <= 0.94; });
+        if (cabe) hi = d; else lo = d;
+      }
+      return hi;
+    };
+    // M4: a mira da visão geral desliza para a frente/para trás até o tabuleiro ficar centrado na altura:
+    // a menor distância em que tudo cabe = o tabuleiro maior possível, sem sobra só em cima ou só embaixo
+    let melhorZ = MIRA_BASE.z, hi = distancia(melhorZ);
+    for (let mz = MIRA_BASE.z - 1.6; mz <= MIRA_BASE.z + 1.6 + 1e-6; mz += 0.08) { const d = distancia(mz); if (d < hi - 1e-4) { hi = d; melhorZ = mz; } }
+    for (let mz = melhorZ - 0.08; mz <= melhorZ + 0.08 + 1e-6; mz += 0.01) { const d = distancia(mz); if (d < hi - 1e-4) { hi = d; melhorZ = mz; } }
+    MIRA_GERAL.set(MIRA_BASE.x, 0, melhorZ);
     distGeral = hi;
     camInicial.copy(MIRA_GERAL).addScaledVector(DIR_GERAL, hi);   // as construções se afastam dos nomes vistos daqui
     // tela mudou de tamanho (girar o celular, rolar a página): na visão geral, a câmera se ajusta na hora, sem animação
