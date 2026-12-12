@@ -47,7 +47,8 @@ Não copiamos dele visual, código, personagens, nomes, mapas, sons nem nenhum o
 | Preços e aluguéis | **Iguais às tabelas atuais** | Não mexer no que já está balanceado |
 | Cronômetro | 20 s para jogar os dados ou decidir a compra; 12 s por lance de leilão. Ao zerar, o jogo faz a ação segura: rola, manda a leilão, desiste do lance ou encerra o turno | Ritmo e fim das esperas |
 | Fim do turno | Automático quando não há nada a decidir (1,5 s para ver o resultado) | Menos toques |
-| Construção | Ao parar no **seu** imóvel, você pode subir um nível ali mesmo. Os níveis 1 a 3 não exigem o bairro completo; o Complexo (nível 4) exige | Evolução progressiva, decisão contextual |
+| Construção | Ao parar no **seu** imóvel, você pode subir um nível ali mesmo. Também vale logo depois de comprar pelo preço cheio. Os níveis 1 a 3 não exigem o bairro completo; o Complexo (nível 4) exige. Um nível por visita | Evolução progressiva, decisão contextual |
+| Leilão | Lance mínimo de 80% do preço (nos outros modos, 50%) | Sem isso, "nunca comprar e esperar o leilão" vencia (simulador) |
 | Bairro completo | Continua dobrando o aluguel do terreno e é exigido para o Complexo | Mantém o valor de fechar bairro |
 | Vitórias | Veja a seção 4 | Mais de um caminho |
 | Viagens e eventos | Veja a seção 5 | Mais estratégia no tabuleiro |
@@ -99,6 +100,19 @@ Esta etapa não muda nenhuma regra; ela prepara a base para as outras.
 - No 3D, a construção nova "sobe" com uma animação curta.
 - Regra da construção progressiva só no Turbo (seção 2).
 - Os bots aprendem a nova decisão.
+
+**Feito (Etapa 2):**
+- Modo **Turbo Recife** no menu: 15 rodadas, R$ 1.500 mil, preços e aluguéis iguais.
+- Motor: `s.obra` guarda a casa onde dá para construir nesta visita. `motivoSemObra()` explica por que não dá: Complexo sem bairro, saldo curto ou nível máximo. `s.pagamento` registra o último aluguel, taxa, Sorte ou Revés (de quem, para quem, quanto).
+- Tela:
+  - painel `#obra` (nível atual → próximo, custo, aluguel antes → depois, saldo depois, "Agora não");
+  - resumo `#resumoCasa` do que foi pago e para quem;
+  - no 2D, a casa ganha `.obra-nova` por 1,2 s;
+  - no 3D, a construção nova sobe do chão em 0,55 s (sem animação com movimento reduzido).
+- Os bots usam a mesma regra (`podeConstruir`) e constroem de 7 a 18 vezes por partida no Turbo.
+- Clássico, Resenha e Caos: regras idênticas, provado em 360 partidas (`testes/motor.js`). O painel de obra também aparece nesses modos, mas só com o bairro completo, como antes.
+- Balanceamento (simulador, 800 partidas): "só leilão" fica abaixo do justo com 4 ou mais jogadores (14% contra 25% com 4). Com 2 jogadores, o primeiro a jogar vence 58%. A vantagem de quem começa fica para ajustar na Etapa 3 (cronômetro e fim de turno).
+- Teste no navegador: `testes/navegador/turbo-obra.js`.
 
 ### Etapa 3 · Cronômetro de turno e pagamentos automáticos
 

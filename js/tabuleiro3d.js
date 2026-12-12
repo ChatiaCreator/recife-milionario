@@ -346,7 +346,7 @@ export async function criar(container, op) {
       const peca = modelo.clone(true), tam = modelo.userData.tam;
       peca.position.y = 0.03;
       const lote = new THREE.Mesh(geoLote, matLote[cor] || (matLote[cor] = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.7 })));
-      lote.scale.set(tam.x + 0.08, 1, tam.z + 0.08); lote.position.y = 0.015; lote.receiveShadow = true;
+      lote.scale.set(tam.x + 0.08, 1, tam.z + 0.08); lote.position.y = 0.015; lote.receiveShadow = true; lote.userData.lote = true;
       g.add(lote, peca);
       g.userData = { nome: modelos[nome] ? nome : PECA_DO_NIVEL[nivel], altura: tam.y + 0.03, fundo: tam.z + 0.08 };
       if (nivel) g.add(selo(nivel, cor));
@@ -501,6 +501,19 @@ export async function criar(container, op) {
   // ---------- Estado visual ----------
   const peoes = [];          // {g, fig, base, sombra, de, para, t0, dur, salto, yaw}
   const predios = {};        // casa -> {nivel, dono, peca}
+  const vistos = {};         // casa -> {nivel, dono} da última vez que desenhou (para saber se a obra é nova)
+  let primeiroDesenho = true;
+  // Obra subindo: o corpo da construção cresce do chão em ~0,55 s, com um pequeno exagero no fim (o lote e o selo não)
+  const obrasSubindo = new Set(), DURACAO_OBRA = 550;
+  const crescer = (peca, k) => peca.children.forEach(o => { if (!o.userData.lote && !o.userData.selo) o.scale.y = k; });
+  function animarObras(agora) {
+    for (const peca of obrasSubindo) {
+      const t = Math.min(1, Math.max(0, (agora - peca.userData.nasce) / DURACAO_OBRA));
+      const c = 1.7, e = 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);   // sobe e assenta
+      crescer(peca, Math.max(0.02, e));
+      if (t >= 1 || !peca.parent) { crescer(peca, 1); obrasSubindo.delete(peca); }
+    }
+  }
 
   function trocarFigura(pe, j) {
     if (pe.fig) pe.g.remove(pe.fig);
@@ -570,6 +583,10 @@ export async function criar(container, op) {
     for (let i = 0; i < 40; i++) {
       const construivel = PROPS[i] && PROPS[i].group < 8;
       const nivel = info.levels[i] || 0, dono = construivel ? info.owners[i] : undefined, atual = predios[i];
+      // Obra nova (comprou ou subiu de nível): a peça "sobe" do chão. Não anima ao abrir o 3D nem quando um modelo termina de baixar.
+      const antes = vistos[i];
+      const cresce = !primeiroDesenho && dono !== undefined && (!antes || antes.dono !== dono || antes.nivel < nivel);
+      vistos[i] = dono === undefined ? undefined : { nivel, dono };
       if (atual && atual.nivel === nivel && atual.dono === dono) continue;
       if (atual) { if (atual.peca) cena.remove(atual.peca); delete predios[i]; }
       if (dono === undefined) continue;
@@ -578,7 +595,9 @@ export async function criar(container, op) {
       if (!peca) continue;
       posicionarPredio(i, peca);
       cena.add(peca);
+      if (cresce && !movimentoReduzido) { peca.userData.nasce = performance.now(); obrasSubindo.add(peca); crescer(peca, 0.02); }
     }
+    primeiroDesenho = false;
 
     // Destaques
     const pos = (m, i) => { m.position.copy(centroCasa(i)); m.position.y = 0.004; m.visible = true; };
@@ -813,6 +832,7 @@ export async function criar(container, op) {
     if (chave !== selosEm) { selosEm = chave; orientarSelos(); }
     animarPeoes(agora, dt);
     animarDados(agora);
+    animarObras(agora);
     renderer.render(cena, camera);
   }
   quadro = requestAnimationFrame(laco);
@@ -841,6 +861,7 @@ export async function criar(container, op) {
     predios: () => Object.fromEntries(Object.entries(predios).filter(([, p]) => p.peca).map(([i, p]) => [i, { peca: p.peca.userData.nome, nivel: p.nivel, x: p.peca.position.x, z: p.peca.position.z, altura: p.peca.userData.altura, selo: (p.peca.children.find(o => o.userData.selo) || {}).position?.y ?? null }])),
     // Para os testes: ponto do tabuleiro (x, y, z) em pixels da área 3D
     naTela: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
+    obrasSubindo: () => [...obrasSubindo].map(p => +((p.children.find(o => !o.userData.lote && !o.userData.selo) || { scale: { y: 1 } }).scale.y.toFixed(3))),
     desempenho: () => ({ triangulos: renderer.info.render.triangles, chamadas: renderer.info.render.calls, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
     destruir() {
       vivo = false; cancelAnimationFrame(quadro); observador.disconnect(); controles.dispose();

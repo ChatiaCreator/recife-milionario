@@ -54,7 +54,9 @@
   const REVES = [['Recife virou Veneza', 80], ['Pix errado', 40], ['Conta da resenha', 60], ['Pneu furado', 30], ['Ar-condicionado quebrou', 50], ['Obra atrasou', 90], ['Telhado vazando', 70], ['Multa de trânsito', 50], ['Conta de energia', 40], ['Internet caiu', 20], ['Comprou demais na feira', 30], ['Perdeu o ônibus', 20], ['Celular quebrou', 60], ['Conserto do carro', 100], ['Cadeira de praia quebrou', 20], ['Chuva no churrasco', 40], ['Geladeira deu ruim', 80], ['Taxa inesperada', 50], ['Almoço saiu caro', 30], ['Chaveiro de emergência', 20], ['Vazamento de água', 60], ['Mudança de última hora', 70], ['Estacionamento caro', 30], ['Reforma do banheiro', 100], ['Mercadoria estragou', 60], ['Portão emperrou', 40], ['Atraso na entrega', 50], ['Agamenon travada', 0], ['Ônibus errado', 0], ['Aperreio danado', 120]];
   const CARTAS = [['Obra interminável', 'fee', 60], ['Fiscalização surpresa', 'fee', 100], ['Desenrola, meu patrão', 'discount', 0], ['Blindado, visse?', 'shield', 0], ['Aluguel abusado', 'boost', 0], ['Ônibus errado', 'skip', 0], ['Conheço um pedreiro', 'cash', 50], ['Caranguejo da sorte', 'cash', 40], ['Pix surpresa', 'cash', 75], ['Taxa de manutenção', 'fee', 40], ['Seguro residencial', 'shield', 0], ['Desconto de amigo', 'discount', 0], ['Temporada turística', 'boost', 0], ['Engarrafamento', 'skip', 0], ['Bolo de rolo premiado', 'cash', 60], ['Frete perdido', 'fee', 50], ['Proteção do mangue', 'shield', 0], ['Cupom de aluguel', 'discount', 0], ['Festival gastronômico', 'cash', 90], ['Conta atrasada', 'fee', 80]];
   const EVENTOS = [['Carnaval', 6, 2], ['Verão na praia', 7, 2], ['São João', 2, 1.5], ['Clássico de futebol', 2, 2], ['Chuva forte', 1, .5], ['Feira de bairro', 0, 1.5], ['Festival de Olinda', 4, 2], ['Semana universitária', 3, 1.5], ['Festa na Jaqueira', 5, 1.5], ['Congresso de tecnologia', 6, 1.5], ['Trânsito intenso', 8, .5], ['Férias escolares', 8, 1.5], ['Economia de energia', 9, .5], ['Calorão', 9, 1.5], ['Reforma da orla', 7, .5], ['Festival cultural', 4, 1.5], ['Comércio aquecido', 1, 1.5], ['Mercado em baixa', 5, .5], ['Obras no bairro', 3, .5], ['Fim de semana popular', 0, 2]];
-  const LIMITE_RODADAS = { classic: 40, resenha: 25, chaos: 15 };
+  const LIMITE_RODADAS = { classic: 40, resenha: 25, chaos: 15, turbo: 15 };
+  // Turbo Recife (Gameplay V2): partida curta, menos dinheiro e construção ao parar no próprio imóvel
+  const DINHEIRO_DO_MODO = { turbo: 1500 };
 
   // ---------- Utilidades ----------
   const fmt = n => 'R$ ' + Math.round(n * 1000).toLocaleString('pt-BR');
@@ -97,8 +99,19 @@
     return Math.round(base * ev * turbo * desconto);
   }
 
-  const podeConstruir = (s, i, o) => s.owners[i] === o && PROPS[i].group < 8 && completo(s, i, o) && (s.levels[i] || 0) < 4 &&
+  const podeConstruirClassico = (s, i, o) => s.owners[i] === o && PROPS[i].group < 8 && completo(s, i, o) && (s.levels[i] || 0) < 4 &&
     (s.levels[i] || 0) === Math.min(...grupoDe(i).map(k => s.levels[k] || 0)) && s.players[o].cash >= PROPS[i].cost;
+  // Turbo: constrói ao PARAR no próprio imóvel (s.obra), um nível por visita, sem precisar do bairro completo.
+  // Só o Complexo (nível 4) exige o bairro completo. Preços e aluguéis são os mesmos.
+  const motivoSemObra = (s, i, o) => {
+    if (s.obra !== i || s.owners[i] !== o || !PROPS[i] || PROPS[i].group >= 8 || s.mortgages[i]) return 'fora';
+    const n = s.levels[i] || 0;
+    if (n >= 4) return 'maximo';
+    if (n === 3 && !completo(s, i, o)) return 'bairro';
+    if (s.players[o].cash < PROPS[i].cost) return 'saldo';
+    return null;
+  };
+  const podeConstruir = (s, i, o) => s.mode === 'turbo' ? !motivoSemObra(s, i, o) : podeConstruirClassico(s, i, o);
   const podeVender = (s, i, o) => s.owners[i] === o && s.levels[i] > 0 && s.levels[i] === Math.max(...grupoDe(i).map(k => s.levels[k] || 0));
   const podeHipotecar = (s, i, o) => s.owners[i] === o && !s.mortgages[i] && !grupoDe(i).some(k => s.levels[k] > 0);
   const custoResgate = i => Math.ceil(PROPS[i].price * 0.55);
@@ -120,7 +133,7 @@
   }
 
   // ---------- Operações internas (alteram o estado) ----------
-  function construir(s, i, o) { if (!podeConstruir(s, i, o)) return false; s.players[o].cash -= PROPS[i].cost; s.levels[i] = (s.levels[i] || 0) + 1; return true; }
+  function construir(s, i, o) { if (!podeConstruir(s, i, o)) return false; s.players[o].cash -= PROPS[i].cost; s.levels[i] = (s.levels[i] || 0) + 1; if (s.mode === 'turbo') s.obra = null; return true; }
   function vender(s, i, o) { if (!podeVender(s, i, o)) return false; s.levels[i]--; if (!s.levels[i]) delete s.levels[i]; s.players[o].cash += PROPS[i].cost / 2; return true; }
   function hipotecar(s, i, o) { if (!podeHipotecar(s, i, o)) return false; s.mortgages[i] = true; s.players[o].cash += PROPS[i].price / 2; return true; }
   function resgatar(s, i, o) { if (!podeResgatar(s, i, o)) return false; s.players[o].cash -= custoResgate(i); delete s.mortgages[i]; return true; }
@@ -193,22 +206,34 @@
     if (PROPS[i]) {
       const dono = s.owners[i];
       if (dono === undefined) { s.phase = 'buy'; texto += 'Disponível por ' + fmt(PROPS[i].price) + '.'; }
-      else if (dono === s.turn) texto += 'Seu próprio imóvel.';
+      else if (dono === s.turn) {
+        texto += 'Seu próprio imóvel.';
+        if (s.mode === 'turbo' && PROPS[i].group < 8 && !s.mortgages[i]) {
+          s.obra = i;
+          const motivo = motivoSemObra(s, i, s.turn);
+          if (!motivo) texto += ' Pode construir aqui: ' + ESTAGIOS[(s.levels[i] || 0) + 1] + ' por ' + fmt(PROPS[i].cost) + '.';
+          else if (motivo === 'bairro') texto += ' O Complexo exige o bairro completo.';
+        }
+      }
       else if (s.mortgages[i]) texto += 'Imóvel hipotecado: não paga aluguel.';
       else {
-        const v = aluguel(s, i, dono, s.turn);
+        const v = aluguel(s, i, dono, s.turn), antes = s.players[dono].cash;
         cobrar(s, s.turn, v, dono);
+        // quanto o dono realmente recebeu (menos que o aluguel se o pagador quebrou)
+        s.pagamento = { tipo: 'aluguel', de: s.turn, para: dono, valor: s.players[dono].cash - antes, devido: v, casa: i };
         s.players[dono].boost = false; p.discount = false;
         texto += 'Aluguel para ' + s.players[dono].name + ': ' + fmt(v) + '.';
       }
     } else if (CASAS_SORTE.includes(i)) {
       const c = sortear(s, SORTE); p.cash += c[1]; texto += c[0] + ': recebeu ' + fmt(c[1]) + '.';
+      s.pagamento = { tipo: 'sorte', de: null, para: s.turn, valor: c[1], casa: i, nome: c[0] };
     } else if (CASAS_REVES.includes(i)) {
       const c = sortear(s, REVES);
-      if (c[1]) { cobrar(s, s.turn, c[1]); texto += c[0] + ': pagou ' + fmt(c[1]) + '.'; }
+      if (c[1]) { cobrar(s, s.turn, c[1]); texto += c[0] + ': pagou ' + fmt(c[1]) + '.'; s.pagamento = { tipo: 'reves', de: s.turn, para: null, valor: c[1], casa: i, nome: c[0] }; }
       else { p.skip = (p.skip || 0) + 1; texto += c[0] + ': perde o próximo turno.'; }
     } else if (i === 4 || i === 38) {
       const v = i === 4 ? 100 : 150; cobrar(s, s.turn, v); texto += 'Taxa: ' + fmt(v) + '.';
+      s.pagamento = { tipo: 'taxa', de: s.turn, para: null, valor: v, casa: i };
     } else if (i === VA_DELEGACIA) {
       prender(s, p); texto += 'Foi para a delegacia!';
     }
@@ -272,6 +297,7 @@
       if (!Array.isArray(d) || d.length !== 2 || !d.every(n => Number.isInteger(n) && n >= 1 && n <= 6)) return 'Dados inválidos.';
       const p = s.players[s.turn], [x, y] = d, dupla = x === y;
       s.dice = [x, y]; s.last = x + y;
+      s.obra = null; s.pagamento = null;   // valem só para a casa onde o peão parar agora
       let texto = p.name + ' tirou ' + x + ' + ' + y + '. ';
 
       if (p.preso) {
@@ -308,7 +334,10 @@
       const p = s.players[s.turn], i = p.pos;
       if (p.cash < PROPS[i].price) return 'Saldo insuficiente.';
       p.cash -= PROPS[i].price; s.owners[i] = s.turn; s.phase = 'end';
-      dizer(s, p.name + ' comprou ' + NOMES[i] + '!');
+      let extra = '';
+      // Turbo: quem compra pelo preço cheio já pode construir ali (quem arremata em leilão, não)
+      if (s.mode === 'turbo' && PROPS[i].group < 8) { s.obra = i; if (!motivoSemObra(s, i, s.turn)) extra = ' Pode construir aqui: ' + ESTAGIOS[(s.levels[i] || 0) + 1] + ' por ' + fmt(PROPS[i].cost) + '.'; }
+      dizer(s, p.name + ' comprou ' + NOMES[i] + '!' + extra);
     },
 
     auction(s) {
@@ -317,7 +346,9 @@
       const tile = s.players[s.turn].pos;
       // Quem recusou a compra fica de fora do leilão (senão recusar para pagar mais barato vira truque)
       const out = s.players.map((p, j) => p.dead || j === s.turn);
-      s.auction = { tile, bid: 0, min: Math.ceil(PROPS[tile].price / 20) * 10, winner: -1, out, next: (s.turn + 1) % s.players.length };
+      // Lance inicial mínimo: metade do preço; no Turbo, 80% (com pouco dinheiro na mesa, recusar para arrematar barato compensava)
+      const piso = s.mode === 'turbo' ? 0.8 : 0.5;
+      s.auction = { tile, bid: 0, min: Math.ceil(PROPS[tile].price * piso / 10) * 10, winner: -1, out, next: (s.turn + 1) % s.players.length };
       dizer(s, NOMES[tile] + ' foi a leilão! Lance inicial mínimo: ' + fmt(s.auction.min) + '.');
       proximoLance(s);
     },
@@ -342,7 +373,7 @@
       if (s.phase !== 'end' || s.offer || s.auction) return 'Ainda não dá para encerrar o turno.';
       const p = s.players[s.turn];
       if (s.extra && !p.dead && !p.preso) { s.extra = false; s.phase = 'roll'; dizer(s, 'Dados iguais! ' + p.name + ' joga novamente.'); return; }
-      s.doubles = 0; s.extra = false; s.lastMove = null;
+      s.doubles = 0; s.extra = false; s.lastMove = null; s.obra = null; s.pagamento = null;
       if (s.players.filter(q => !q.dead).length <= 1) { encerrarPartida(s); return; }
       do {
         s.turn = (s.turn + 1) % s.players.length;
@@ -355,7 +386,13 @@
       iniciarTurno(s);
     },
 
-    build(s, a) { if (!VEZ_LIVRE(s)) return 'Agora não.'; if (!construir(s, a.tile, s.turn)) return 'Não é possível construir aí.'; dizer(s, s.players[s.turn].name + ' construiu em ' + NOMES[a.tile] + ' (' + ESTAGIOS[s.levels[a.tile]] + ').'); },
+    build(s, a) {
+      if (!VEZ_LIVRE(s)) return 'Agora não.';
+      if (s.mode === 'turbo' && !construir(s, a.tile, s.turn)) {
+        const m = motivoSemObra(s, a.tile, s.turn);
+        return m === 'bairro' ? 'O Complexo exige o bairro completo.' : m === 'saldo' ? 'Saldo insuficiente para construir.' : m === 'maximo' ? 'Já está no nível máximo.' : 'No Turbo, você constrói quando para no seu imóvel.';
+      }
+      if (s.mode !== 'turbo' && !construir(s, a.tile, s.turn)) return 'Não é possível construir aí.'; dizer(s, s.players[s.turn].name + ' construiu em ' + NOMES[a.tile] + ' (' + ESTAGIOS[s.levels[a.tile]] + ').'); },
     sell(s, a) { if (!VEZ_LIVRE(s)) return 'Agora não.'; if (!vender(s, a.tile, s.turn)) return 'Não é possível vender a construção.'; dizer(s, s.players[s.turn].name + ' vendeu construção em ' + NOMES[a.tile] + '.'); },
     mortgage(s, a) { if (!VEZ_LIVRE(s)) return 'Agora não.'; if (!hipotecar(s, a.tile, s.turn)) return 'Não é possível hipotecar.'; dizer(s, s.players[s.turn].name + ' hipotecou ' + NOMES[a.tile] + '.'); },
     redeem(s, a) { if (!VEZ_LIVRE(s)) return 'Agora não.'; if (!resgatar(s, a.tile, s.turn)) return 'Não é possível resgatar.'; dizer(s, s.players[s.turn].name + ' resgatou ' + NOMES[a.tile] + '.'); },
@@ -446,11 +483,11 @@
     const s = {
       versao: '0.5', mode, limit: LIMITE_RODADAS[mode] || 25,
       players: jogadores.map((j, i) => ({
-        id: i, name: j.name, isBot: !!j.isBot, cash: DINHEIRO_INICIAL, pos: 0, dead: false, skip: 0,
+        id: i, name: j.name, isBot: !!j.isBot, cash: DINHEIRO_DO_MODO[mode] || DINHEIRO_INICIAL, pos: 0, dead: false, skip: 0,
         preso: false, tentativas: 0, hand: [], used: false, propostas: 0, rescue: false, shield: false, discount: false, boost: false
       })),
       owners: {}, levels: {}, mortgages: {}, turn: 0, round: 1, phase: 'roll', dice: [1, 1], last: 0, doubles: 0, extra: false,
-      auction: null, offer: null, event: null, log: [], message: '', winner: null, lastMove: null, passos: [], refused: {},
+      auction: null, offer: null, event: null, log: [], message: '', winner: null, lastMove: null, passos: [], obra: null, pagamento: null, refused: {},
       seed: Number.isInteger(seed) ? seed : Math.floor(Math.random() * 2 ** 31)
     };
     if (mode !== 'classic') s.players.forEach(p => comprarCarta(s, p));
@@ -462,7 +499,7 @@
     NOMES, PROPS, IDS, ESTAGIOS, CARTAS, FIANCA, DELEGACIA,
     criarPartida, aplicarAcao, quemJoga, lanceMinimo, fmt, doGrupo, grupoDe,
     aluguel, patrimonio, completo, temGrupoTodo, negociavel, custoResgate,
-    podeConstruir, podeVender, podeHipotecar, podeResgatar
+    podeConstruir, podeVender, podeHipotecar, podeResgatar, motivoSemObra
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Regras;
   else root.Regras = Regras;

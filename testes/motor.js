@@ -71,13 +71,79 @@ conferir('ações sem movimento limpam o roteiro', () => {
   assert.deepStrictEqual(s.passos, []);
 });
 
+// ---------- Turbo Recife (Gameplay V2 · Etapa 2) ----------
+conferir('Turbo: 15 rodadas e R$ 1.500 mil para começar', () => {
+  const s = nova(4, 'turbo');
+  assert.strictEqual(s.limit, 15);
+  assert.ok(s.players.every(p => p.cash === 1500));
+  assert.ok(s.players.every(p => p.hand.length === 1));   // cartas como na Resenha
+});
+
+conferir('Turbo: ao parar no próprio imóvel, pode construir um nível ali, sem bairro completo', () => {
+  let s = nova(2, 'turbo'); s.owners[3] = 0;               // Jordão (grupo com Ibura, que está livre)
+  s = agir(s, { type: 'roll', player: 0, dice: [1, 2] });
+  assert.strictEqual(s.obra, 3);
+  assert.ok(R.podeConstruir(s, 3, 0));
+  assert.ok(/Pode construir aqui: Casa/.test(s.message));
+  const antes = s.players[0].cash;
+  s = agir(s, { type: 'build', player: 0, tile: 3 });
+  assert.strictEqual(s.levels[3], 1);
+  assert.strictEqual(s.players[0].cash, antes - R.PROPS[3].cost);
+  assert.strictEqual(s.obra, null);                         // um nível por visita
+  assert.strictEqual(R.aplicarAcao(s, { type: 'build', player: 0, tile: 3 }).erro, 'No Turbo, você constrói quando para no seu imóvel.');
+});
+
+conferir('Turbo: o Complexo exige o bairro completo', () => {
+  let s = nova(2, 'turbo'); s.owners[3] = 0; s.levels[3] = 3;
+  s = agir(s, { type: 'roll', player: 0, dice: [1, 2] });
+  assert.strictEqual(R.motivoSemObra(s, 3, 0), 'bairro');
+  assert.strictEqual(R.aplicarAcao(s, { type: 'build', player: 0, tile: 3 }).erro, 'O Complexo exige o bairro completo.');
+  let t = nova(2, 'turbo'); t.owners[1] = 0; t.owners[3] = 0; t.levels[3] = 3;
+  t = agir(t, { type: 'roll', player: 0, dice: [1, 2] });
+  t = agir(t, { type: 'build', player: 0, tile: 3 });
+  assert.strictEqual(t.levels[3], 4);
+});
+
+conferir('Turbo: não constrói em imóvel de outra casa, nem depois de encerrar o turno', () => {
+  let s = nova(2, 'turbo'); s.owners[3] = 0; s.owners[1] = 0;
+  s = agir(s, { type: 'roll', player: 0, dice: [1, 2] });
+  assert.ok(!R.podeConstruir(s, 1, 0));                     // Ibura é dele, mas ele parou em Jordão
+  s = agir(s, { type: 'endTurn', player: 0 });
+  assert.strictEqual(s.obra, null);
+});
+
+conferir('Turbo: saldo curto avisa e não deixa construir', () => {
+  let s = nova(2, 'turbo'); s.owners[3] = 0; s.players[0].cash = 20;
+  s = agir(s, { type: 'roll', player: 0, dice: [1, 2] });
+  assert.strictEqual(R.motivoSemObra(s, 3, 0), 'saldo');
+  assert.ok(!R.aplicarAcao(s, { type: 'build', player: 0, tile: 3 }).ok);
+});
+
+conferir('Clássico: construir continua exigindo o bairro completo', () => {
+  let s = nova(2, 'classic'); s.owners[3] = 0;
+  s = agir(s, { type: 'roll', player: 0, dice: [1, 2] });
+  assert.strictEqual(s.obra, null);
+  assert.ok(!R.podeConstruir(s, 3, 0));
+  s.owners[1] = 0;
+  assert.ok(R.podeConstruir(s, 3, 0));
+});
+
+conferir('pagamento de aluguel fica registrado (de quem, para quem, quanto)', () => {
+  let s = nova(2, 'classic'); s.owners[3] = 1;
+  s = agir(s, { type: 'roll', player: 0, dice: [1, 2] });
+  assert.deepStrictEqual(s.pagamento, { tipo: 'aluguel', de: 0, para: 1, valor: 12, devido: 12, casa: 3 });
+  s = agir(s, { type: 'endTurn', player: 0 });
+  assert.strictEqual(s.pagamento, null);
+});
+
 // ---------- As regras não mudaram: comparação com o motor antigo ----------
 const arqAntigo = process.argv[2];
 if (arqAntigo) {
   const Antigo = require(path.resolve(arqAntigo));
   // Gerador próprio (não depende de Math.random): a mesma partida nos dois motores
   const gerador = semente => () => { semente = (semente * 1103515245 + 12345) & 0x7fffffff; return semente / 0x80000000; };
-  const semPassos = s => { const c = JSON.parse(JSON.stringify(s)); delete c.passos; return c; };
+  // Campos só informativos (roteiro, último pagamento) ou do Turbo (obra) não entram na comparação
+  const semPassos = s => { const c = JSON.parse(JSON.stringify(s)); delete c.passos; delete c.pagamento; delete c.obra; return c; };
   let jogadas = 0, movimentos = { andar: 0, levar: 0 };
   for (const mode of ['classic', 'resenha', 'chaos']) {
     for (let k = 0; k < 120; k++) {

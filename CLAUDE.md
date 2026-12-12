@@ -27,12 +27,13 @@ Regras do combinado:
 - `testes/motor.js`: roteiro de movimentos (`s.passos`). Com o motor antigo como argumento (`git show main:js/regras.js > /tmp/antigo.js`), prova em 360 partidas que as regras não mudaram. Rode após mexer em `regras.js`.
 - `testes/navegador/camera-3d.js`: câmera dinâmica (dados → peão → casa → visão geral), peão sempre na tela, giro suave, controle manual e movimento reduzido. Rode após mexer na câmera, nos peões ou na animação da jogada.
 - `testes/navegador/construcoes-3d.js`: construções 3D (390 px e computador, 8 jogadores): nome e peão visíveis, peça e selo de cada nível. Rode após mexer em construções ou câmera.
+- `testes/navegador/turbo-obra.js`: Turbo Recife (construir ao parar no próprio imóvel, "Agora não", Complexo exige bairro, resumo do aluguel, construção subindo no 3D) e painel de obra no Clássico. Rode após mexer em construção, pagamentos ou painel de decisão.
 - Meshy AI: a chave NUNCA vai para o repositório. Registre cada modelo gerado (triângulos, tamanho, créditos, id da tarefa) em `models/LEIA-ME.md`.
 - `testes/simular.js`: `node testes/simular.js 200 4` simula partidas. Rode após mudar regras ou bots; a estratégia "só leilão" não pode vencer mais que o justo.
 
 ## Gameplay V2
 
-Plano em `GAMEPLAY_V2.md` (referência de ritmo: Business Tour, sem copiar nada dele). Regras novas só no modo novo "Turbo Recife"; Clássico, Resenha e Caos não mudam. Uma etapa por PR, e a próxima só começa depois que a anterior estiver estável e aprovada. Etapa 1 (motor de turnos, roteiro de movimentos `s.passos` e câmera dinâmica) feita.
+Plano em `GAMEPLAY_V2.md` (referência de ritmo: Business Tour, sem copiar nada dele). Regras novas só no modo novo "Turbo Recife"; Clássico, Resenha e Caos não mudam. Uma etapa por PR, e a próxima só começa depois que a anterior estiver estável e aprovada. Etapa 1 (motor de turnos, roteiro de movimentos `s.passos` e câmera dinâmica) feita. Etapa 2 (modo Turbo, painel de obra `#obra`, resumo `#resumoCasa`, construção que sobe no 3D) feita.
 
 ## Roteiro
 

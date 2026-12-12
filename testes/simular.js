@@ -35,7 +35,7 @@ function jogar(mode, soLeilao) {
   return { rodadas: s.round, vencedor: s.winner, falidos: s.players.filter(p => p.dead).length, construcoes, trocas };
 }
 
-for (const mode of ['classic', 'resenha', 'chaos']) {
+for (const mode of ['classic', 'resenha', 'chaos', 'turbo']) {
   for (const soLeilao of [false, true]) {
     const res = Array.from({ length: PARTIDAS }, () => jogar(mode, soLeilao));
     const media = k => (res.reduce((t, r) => t + r[k], 0) / res.length).toFixed(1);
