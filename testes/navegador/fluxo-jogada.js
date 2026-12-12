@@ -59,7 +59,7 @@ const fimAnimacao = page => page.waitForFunction(() => !['movendo', 'rolando'].i
   console.log('1) Compra num celular de 390 px com 8 jogadores (3D)');
   {
     const { ctx, page } = await novaPagina(browser, devices['iPhone 13'], 'solo');
-    await page.goto(URL); await page.fill('#name', 'Ana'); await page.selectOption('#count', '8'); await page.click('#start');
+    await page.goto(URL); await page.fill('#name', 'Ana'); await page.selectOption('#count', '8'); await page.selectOption('#mode', 'resenha'); await page.click('#start');   // Resenha: o padrão agora é o Turbo
     await esperar3d(page);
     const innerW = await page.evaluate(() => innerWidth);
     ok(innerW === 390, 'tela de 390 px (' + innerW + ')');
@@ -134,7 +134,7 @@ const fimAnimacao = page => page.waitForFunction(() => !['movendo', 'rolando'].i
   console.log('3) Câmera 3D no celular: retrato e paisagem');
   for (const [nome, dev] of [['retrato', devices['iPhone 13']], ['paisagem', devices['iPhone 13 landscape']]]) {
     const { ctx, page } = await novaPagina(browser, dev, nome);
-    await page.goto(URL); await page.fill('#name', 'Ana'); await page.selectOption('#count', '8'); await page.click('#start');
+    await page.goto(URL); await page.fill('#name', 'Ana'); await page.selectOption('#count', '8'); await page.selectOption('#mode', 'resenha'); await page.click('#start');   // Resenha: o padrão agora é o Turbo
     await esperar3d(page); await page.waitForTimeout(600);
     await page.locator('#board3d').scrollIntoViewIfNeeded();
     const c = await page.evaluate(() => { const r = document.getElementById('board3d').getBoundingClientRect(); return { cantos: window.__jogo.vista3d().cantosNaTela(), cabe: r.height <= innerHeight + 1, h: Math.round(r.height), vh: innerHeight }; });
