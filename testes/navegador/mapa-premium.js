@@ -1,7 +1,8 @@
 // MAP PREMIUM V2 (experimental): ?mapapremium no endereço.
 // Piso urbano do GPT, água curva, logo na placa reservada, peças de studio/map-premium-v2/composicao.json,
 // área e caminho dos dados livres, poucas chamadas de desenho, 40 casas e peão no lugar certo,
-// comparação A/B (luz, tom, câmera) e os modos antigos intactos (padrão e ?prototipos).
+// comparação A/B (luz, tom, câmera), os modos antigos intactos (padrão e ?prototipos), os três níveis de
+// qualidade do 3D (endereço e menu), o medidor ?fps e o logo em mosaico do ?prototipos.
 // Uso: python3 -m http.server 8765   e depois   node testes/navegador/mapa-premium.js [url]
 const { chromium, devices } = require('playwright');
 const URL = process.argv[2] || 'http://127.0.0.1:8765/';
@@ -101,6 +102,40 @@ const chamadas = page => page.evaluate(() => new Promise(r => requestAnimationFr
     await d.page.waitForFunction(() => window.__jogo.estado().phase !== 'roll', null, { timeout: 20000 });
     ok(await d.page.evaluate(() => document.querySelectorAll('#board .tile').length === 40 && !document.getElementById('board').classList.contains('hidden')), '2D com ?mapapremium: 40 casas e jogada normal');
     await d.ctx.close();
+  }
+
+  console.log('Qualidade do 3D (econômica, equilibrada, premium) e medidor ?fps');
+  {
+    const cel = devices['iPhone 13'];
+    const e = await abrir(browser, cel, '?qualidade=economico&fps');
+    const d = await e.page.evaluate(() => ({ q: window.__jogo.vista3d().qualidade(), ...window.__jogo.vista3d().desempenho() }));
+    ok(d.q === 'economico' && d.pixel === 1 && !d.sombras, 'econômica pelo endereço: 1 pixel por ponto e sem sombra projetada (' + JSON.stringify({ q: d.q, pixel: d.pixel, sombras: d.sombras }) + ')');
+    await e.page.waitForFunction(() => /FPS \d+/.test((document.getElementById('medidorFps') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+    const texto = await e.page.evaluate(() => (document.getElementById('medidorFps') || {}).textContent || '');
+    ok(/FPS \d+ · média \d+ · mínimo \d+/.test(texto) && /3D economico · \d+ chamadas/.test(texto), '?fps mostra o medidor: ' + texto.replace(/\n/g, ' | '));
+    await e.ctx.close();
+    const a = await abrir(browser, cel, '');
+    const auto = await a.page.evaluate(() => ({ q: window.__jogo.vista3d().qualidade(), ...window.__jogo.vista3d().desempenho() }));
+    ok(auto.q === 'equilibrado' && auto.pixel === 1.5 && !auto.sombras, 'celular no automático: equilibrada, como sempre foi');
+    ok(!(await a.page.$('#medidorFps')), 'sem ?fps, nenhum medidor na tela');
+    await a.page.click('#abrirMenu'); await a.page.selectOption('#qualidade', 'premium'); await a.page.click('#gavetaMenu .gaveta-fechar');
+    await a.page.waitForFunction(() => window.__jogo.vista3d() && window.__jogo.vista3d().qualidade() === 'premium', null, { timeout: 60000 }).catch(() => {});
+    const p = await a.page.evaluate(() => ({ q: window.__jogo.vista3d() && window.__jogo.vista3d().qualidade(), ...(window.__jogo.vista3d() ? window.__jogo.vista3d().desempenho() : {}), guardada: localStorage.getItem('recife-qualidade') }));
+    ok(p.q === 'premium' && p.sombras && p.pixel === 2 && p.guardada === 'premium', 'menu troca para premium na hora (sombras e 2 pixels por ponto) e guarda no aparelho');
+    await a.page.reload(); await a.page.waitForTimeout(300);
+    ok((await a.page.inputValue('#qualidade')) === 'premium', 'depois de recarregar, o menu lembra a escolha');
+    await a.ctx.close();
+    const c = await abrir(browser, { viewport: { width: 1280, height: 800 } }, '');
+    ok((await c.page.evaluate(() => window.__jogo.vista3d().qualidade())) === 'premium', 'computador no automático: premium, como sempre foi');
+    await c.ctx.close();
+  }
+
+  console.log('Logo em mosaico no piso (?prototipos)');
+  {
+    const { ctx, page } = await abrir(browser, { viewport: { width: 1280, height: 800 } }, '?prototipos');
+    const m = await page.evaluate(() => { const c = window.__jogo.vista3d().cenario(); return { logo: c.logo, sobre: c.sobreLogo, mosaico: window.__jogo.vista3d().logoMosaico && window.__jogo.vista3d().logoMosaico() }; });
+    ok(m.logo && m.mosaico && m.mosaico.pastilhas > 3000 && m.mosaico.altura < 0.02, 'logo em mosaico rente ao piso (' + JSON.stringify(m.mosaico) + ')');
+    await ctx.close();
   }
 
   await browser.close();

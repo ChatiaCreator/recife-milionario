@@ -95,3 +95,33 @@ No swiftshader o FPS oscila muito (computador com cenário entre 6 e 9 fps; celu
 ### Para o GPT (CSS)
 - Celular deitado (844×390): a coluna dos jogadores tem só ~64 px de texto. Hoje o nome e o patrimônio quebram a linha (regra provisória); um cartão mais largo ou compacto resolveria melhor.
 - Computador com 5 a 8 jogadores: a janela de decisão (`data-lado` esquerda/direita) fica por cima da coluna de cartões daquele lado enquanto aberta. Se quiser, ela pode respeitar a largura da coluna (`clamp(138px,15vw,220px)`).
+
+## V0.9.4 — decisões aprovadas pelo GPT (M2, PR #27, qualidade e desempenho)
+
+| Decisão | Situação |
+|---|---|
+| 1. Cenário provisório só com `?prototipos` | feito (V0.9.2) |
+| 2. Instâncias e junção de malhas por material | feito (V0.9.2) |
+| 3. Logo como mosaico no piso | **feito agora**: painel de ~6.500 pastilhas de 3,2 cm rente ao piso, com rejunte, moldura azul e filete dourado. O coqueiro ao lado subiu 0,35 para não encostar |
+| 4. Cartas horizontais do PR #27 | feito (V0.9.2) |
+| 5. Azulejo e tijolo reservados para os modelos arquitetônicos | mantido: nenhuma das 6 texturas é usada no piso |
+| 6. Três níveis de qualidade gráfica | **feito agora** (tabela abaixo) |
+| 7. Maquetes provisórias até os definitivos | mantido |
+| 8. Teste em celular físico (meta ≥ 30 FPS) | **ferramenta pronta** (`?fps`); falta a medição no aparelho |
+| M2 (cantos 2–4, laterais 5–8, cartões compactos, destaque da vez, celular preservado) | feito (V0.9.2) |
+
+### Níveis de qualidade (Menu → "Qualidade do 3D", ou `?qualidade=`)
+| Nível | Pixels por ponto | Serrilhado suave | Sombra projetada | Anisotropia | Piso premium | Água |
+|---|---|---|---|---|---|---|
+| Econômica | 1 | não | não (só sombras de contato) | 2× | 1024 | parada |
+| Equilibrada (automática no celular) | até 1,5 | sim | não | 4× | 1024 | animada |
+| Premium (automática no computador) | até 2 | sim | sim (mapa 1024) | 8× | 2048 | animada |
+
+Medição de referência no navegador de teste (swiftshader, sem placa de vídeo; **não é celular real**), iPhone 13 emulado com `?prototipos`: econômica ~31–35 FPS, equilibrada ~15, premium ~6.
+
+### Como medir no celular físico
+1. Abrir `https://chatiacreator.github.io/recife-milionario/?fps` (ou `?prototipos&fps`, ou `?mapapremium&fps`).
+2. Começar uma partida no 3D e esperar 10 s parado na visão geral.
+3. Anotar a linha "média … · mínimo …" e repetir em cada qualidade (Menu → Qualidade do 3D).
+4. Jogar 2 ou 3 rodadas e anotar o mínimo durante os dados e o peão andando.
+Meta: média ≥ 30 FPS na Equilibrada num aparelho intermediário.

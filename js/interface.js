@@ -96,7 +96,7 @@
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],
         aoTocarCasa: i => abrirFicha(i),
-        cenario: CENARIO, ...AJUSTE_PREMIUM,
+        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(),
       });
       if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
       vista3d = v; desenhar3d();
@@ -115,6 +115,39 @@
     pintarBotao3d(); pintarDados(animando);
   }
   const quer3d = () => { try { return localStorage.getItem(CHAVE_VISAO) === '3d'; } catch (e) { return false; } };
+  // Qualidade do 3D: Automática (celular = equilibrada, computador = premium), Econômica, Equilibrada ou Premium.
+  // Escolhida no menu e guardada no aparelho; ?qualidade=... no endereço vence (para testes).
+  const CHAVE_QUALIDADE = 'recife-qualidade', QUALIDADES = ['economico', 'equilibrado', 'premium'];
+  function qualidadeEscolhida() {
+    const u = BUSCA.get('qualidade'); if (QUALIDADES.includes(u)) return u;
+    try { const q = localStorage.getItem(CHAVE_QUALIDADE); return QUALIDADES.includes(q) ? q : undefined; } catch (e) { return undefined; }
+  }
+  $('qualidade').value = qualidadeEscolhida() || 'auto';
+  $('qualidade').addEventListener('change', () => {
+    const q = $('qualidade').value;
+    try { if (QUALIDADES.includes(q)) localStorage.setItem(CHAVE_QUALIDADE, q); else localStorage.removeItem(CHAVE_QUALIDADE); } catch (e) { }
+    if (vista3d) { desligar3d(); ligar3d(); }   // o 3D é refeito com a qualidade nova
+  });
+  // ?fps: medidor na tela para testar em aparelho real (FPS agora, média e mínimo dos últimos 10 s)
+  if (BUSCA.has('fps')) {
+    const m = document.createElement('div'); m.id = 'medidorFps'; m.setAttribute('aria-hidden', 'true'); document.body.append(m);
+    let quadros = 0, t0 = performance.now();
+    const ultimos = [];
+    const contar = agora => {
+      quadros++;
+      if (agora - t0 >= 1000) {
+        const fps = Math.round(quadros * 1000 / (agora - t0)); quadros = 0; t0 = agora;
+        ultimos.push(fps); if (ultimos.length > 10) ultimos.shift();
+        const media = Math.round(ultimos.reduce((a, b) => a + b, 0) / ultimos.length), min = Math.min(...ultimos);
+        const d = vista3d && vista3d.desempenho ? vista3d.desempenho() : null;
+        m.textContent = 'FPS ' + fps + ' · média ' + media + ' · mínimo ' + min + ' (10 s)\n'
+          + (vista3d ? '3D ' + vista3d.qualidade() + (d ? ' · ' + d.chamadas + ' chamadas · ' + Math.round(d.triangulos / 1000) + ' mil triângulos' : '') : '2D')
+          + '\n' + innerWidth + '×' + innerHeight + ' · densidade ' + (devicePixelRatio || 1) + (CENARIO ? ' · cenário ' + CENARIO : '');
+      }
+      requestAnimationFrame(contar);
+    };
+    requestAnimationFrame(contar);
+  }
 
   // ---------- Multiplayer ----------
   // sala = null (partida contra bots) ou {papel: 'anfitriao' | 'convidado', codigo, ...}
