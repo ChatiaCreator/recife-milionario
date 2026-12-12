@@ -90,3 +90,125 @@ header b{color:#fff;text-shadow:0 2px 2px #001a2a;font-weight:900}
 .right details:has(#trade)>summary::before{background-image:var(--rm-icon-negociar)}
 .player:not(.faliu)>div::before{background-image:var(--rm-icon-dinheiro);width:18px;height:18px;margin-right:4px}
 @media(max-width:600px){.player:not(.faliu)>div::before{width:14px;height:14px}}
+
+/* MAP EXPERIENCE M1 — premium; ativado somente pela nova estrutura .mapa-jogo */
+#game.mapa-jogo{
+ --map-navy:#071f34;--map-gold:#e2b85c;--map-paper:#fff3db;
+ --map-panel:linear-gradient(155deg,#174661,#091e32 78%);
+ --map-edge:inset 0 1px 0 #ffffff24,0 4px 12px #00111e70;
+ display:grid;grid-template-rows:minmax(0,1fr) auto;
+ height:100vh;height:100dvh;min-width:0;overflow:hidden;position:relative;
+ background:radial-gradient(ellipse at 50% 35%,#28738d 0%,#10435c 48%,#071f34 100%);
+ color:#f8f3e7;
+}
+#game.mapa-jogo.hidden{display:none!important}
+.mapa-jogo #mesa.mesa{
+ position:relative;min-height:0;min-width:0;display:grid;
+ grid-template-rows:auto auto minmax(0,1fr);
+ grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 12px 5px;
+ overflow:hidden;
+}
+.mapa-jogo .mesa-tabuleiro{
+ grid-row:3;grid-column:1;justify-self:stretch;align-self:stretch;
+ display:grid;place-items:center;position:relative;min-height:0;min-width:0;
+ width:100%;height:100%;container-type:size;
+}
+.mapa-jogo .mesa-tabuleiro .board,.mapa-jogo .mesa-tabuleiro .board3d{
+ width:min(100cqw,100cqh);height:min(100cqw,100cqh);
+ max-width:100%;max-height:100%;margin:0;aspect-ratio:1;
+}
+.mapa-jogo .mesa-tabuleiro .board3d{width:100%;height:100%;aspect-ratio:auto;border-radius:12px;overflow:hidden}
+.mapa-jogo .mesa-tabuleiro .board{
+ border:3px solid #dfb354;border-radius:12px;box-shadow:0 4px 0 #775020,0 10px 25px #00182788;
+}
+.mapa-jogo #hudTopo.hud-topo{
+ grid-row:1;grid-column:1;min-width:0;display:flex;align-items:center;gap:9px;
+ padding:5px 8px;border:1px solid #b18b46;border-radius:12px;
+ background:var(--map-panel);box-shadow:var(--map-edge);z-index:4;
+}
+.mapa-jogo .hud-botao{flex:none;min-height:44px;padding:6px 11px;font-size:12px;border-color:#a6b9c5;border-radius:9px}
+.mapa-jogo .hud-rodada{font-size:12px;font-weight:800;color:#ffe3a0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mapa-jogo #faixaJogada{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:5px;min-width:0;margin:0;padding:3px 5px;background:none;border:0;box-shadow:none}
+.mapa-jogo #destino{min-width:0;overflow-wrap:anywhere;font-size:12px}
+.mapa-jogo .mesa-jogadores{
+ grid-row:2;grid-column:1;display:flex;align-items:stretch;gap:5px;
+ width:100%;min-width:0;min-height:0;padding:2px;overflow-x:auto;overscroll-behavior-inline:contain;
+ scrollbar-width:thin;align-self:start;
+}
+.mapa-jogo .mesa-jogadores .player{
+ flex:1 0 115px;min-width:0;margin:0;padding:5px 7px;
+ border:1px solid #5b7c91;border-left:3px solid var(--cor-jogador,#e2b85c);
+ border-radius:9px;background:var(--map-panel);box-shadow:var(--map-edge);
+ font-size:12px;grid-template-columns:30px minmax(0,1fr);
+}
+.mapa-jogo .mesa-jogadores .player.active{outline:2px solid #ffdf82;outline-offset:-2px;background:linear-gradient(135deg,#26546c,#102d43)}
+.mapa-jogo .player .avatar{width:30px;height:30px}
+.mapa-jogo .player b,.mapa-jogo .player-saldo{font-size:12px;overflow-wrap:anywhere}
+.mapa-jogo .player .player-saldo{font-variant-numeric:tabular-nums;color:#ffe6a6}
+.mapa-jogo .player[data-saldo="sobe"] .player-saldo{color:#a4f1b8}
+.mapa-jogo .player[data-saldo="desce"] .player-saldo{color:#ffb3a6}
+.mapa-jogo #barraAcoes.barra-acoes{
+ z-index:5;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);
+ gap:6px 12px;align-items:center;padding:8px 12px max(8px,env(safe-area-inset-bottom));
+ background:linear-gradient(180deg,#133d58,#071e32);border-top:2px solid #d6ad58;
+ box-shadow:0 -5px 20px #00132266;
+}
+.mapa-jogo .barra-principal{position:static;display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;background:transparent}
+.mapa-jogo .barra-principal button{min-height:46px;min-width:0;font-size:13px;padding:7px 10px}
+.mapa-jogo .barra-principal #roll{background-color:#ffcb46;border-color:#ffe09a;color:#182b37;font-weight:900;letter-spacing:.01em;padding-left:10px}
+.mapa-jogo .barra-gavetas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0}
+.mapa-jogo .barra-gaveta{min-height:44px;min-width:0;padding:6px 4px;font-size:12px;white-space:normal;border-color:#6e9bb5;background:linear-gradient(180deg,#245a7a,#102b42);color:#f3f7ff}
+.mapa-jogo .barra-gaveta[aria-expanded="true"]{border-color:#ffe19a;color:#ffe19a}
+.mapa-jogo .barra-contador{font-size:11px;color:#ffe19a}
+.mapa-jogo #guide.barra-guia{grid-column:1/-1;margin:0;padding:3px 6px;background:none;border:0;box-shadow:none;font-size:11px;color:#f4e2b6;line-height:1.3;min-height:0}
+.mapa-jogo #guide.barra-guia:empty{display:none}
+.mapa-jogo .janela-contextual,.mapa-jogo .ficha-casa{
+ position:absolute;z-index:10;top:50%;transform:translateY(-50%);width:min(340px,42%);max-height:72%;
+ overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid #e1b75f;border-radius:15px;
+ background:var(--map-panel);box-shadow:0 12px 35px #00111ecc,inset 0 1px #fff2;
+}
+.mapa-jogo [data-lado="esquerda"].janela-contextual,.mapa-jogo [data-lado="esquerda"].ficha-casa{left:10px;right:auto}
+.mapa-jogo [data-lado="direita"].janela-contextual,.mapa-jogo [data-lado="direita"].ficha-casa{right:10px;left:auto}
+.mapa-jogo [data-lado="baixo"].janela-contextual,.mapa-jogo [data-lado="baixo"].ficha-casa{top:auto;bottom:8px;left:50%;transform:translateX(-50%);width:min(520px,94%);max-height:45%}
+.mapa-jogo .ficha-fechar{float:right;min-width:44px;min-height:44px;padding:4px}
+.mapa-jogo #message.aviso-jogada{position:absolute;z-index:6;left:50%;bottom:8px;transform:translateX(-50%);width:max-content;max-width:90%;min-height:0;margin:0;padding:6px 10px;border:1px solid #c9a85d;border-radius:9px;background:#08283fee;color:#fff1cd;font-size:12px;pointer-events:none}
+.mapa-jogo #message.aviso-jogada:empty{display:none}
+.mapa-jogo .gaveta-fundo{position:absolute;inset:0;z-index:19;background:#04121f88}
+.mapa-jogo .gaveta{
+ position:absolute;z-index:20;right:0;top:0;bottom:0;width:min(360px,95%);padding:16px;
+ overflow:auto;overscroll-behavior:contain;border-left:2px solid #e0b459;border-radius:16px 0 0 16px;
+ background:var(--map-panel);box-shadow:-12px 0 36px #00111eaa;
+}
+.mapa-jogo .gaveta-titulo{margin:0 0 14px;padding-bottom:9px;border-bottom:1px solid #a38a55;color:#ffe3a0;font-size:18px;font-weight:900}
+.mapa-jogo .gaveta button{min-height:44px}
+.mapa-jogo button:focus-visible{outline:2px solid #ffe5a0;outline-offset:2px}
+@media(max-width:700px) and (orientation:portrait){
+ .mapa-jogo #mesa.mesa{gap:4px;padding:5px 5px 3px}
+ .mapa-jogo #hudTopo.hud-topo{gap:4px;padding:3px 4px;flex-wrap:wrap}
+ .mapa-jogo #faixaJogada{order:3;flex-basis:100%;padding:2px 4px}
+ .mapa-jogo .hud-botao{min-height:44px;padding:4px 8px;font-size:11px}
+ .mapa-jogo .hud-rodada{flex:1;text-align:center}
+ .mapa-jogo .mesa-jogadores .player{flex-basis:108px;padding:4px;grid-template-columns:24px minmax(0,1fr)}
+ .mapa-jogo .player .avatar{width:24px;height:24px}
+ .mapa-jogo .player b,.mapa-jogo .player-saldo{font-size:11px}
+ .mapa-jogo #barraAcoes.barra-acoes{grid-template-columns:1fr;gap:4px;padding:5px 6px max(5px,env(safe-area-inset-bottom))}
+ .mapa-jogo .barra-principal button{min-height:44px;font-size:12px}
+ .mapa-jogo .barra-gaveta{font-size:11px}
+ .mapa-jogo .janela-contextual,.mapa-jogo .ficha-casa{top:auto;bottom:4px;left:5px!important;right:5px!important;transform:none!important;width:auto!important;max-height:45%;border-radius:14px}
+ .mapa-jogo .gaveta{top:auto;bottom:0;width:100%;max-height:76%;border-left:0;border-top:2px solid #e0b459;border-radius:16px 16px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #game.mapa-jogo{grid-template-columns:minmax(0,1fr) 155px;grid-template-rows:minmax(0,1fr)}
+ .mapa-jogo #mesa.mesa{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) 106px;padding:3px;gap:4px}
+ .mapa-jogo #hudTopo.hud-topo{grid-column:1/-1}
+ .mapa-jogo .mesa-tabuleiro{grid-row:2;grid-column:1}
+ .mapa-jogo .mesa-jogadores{grid-row:2;grid-column:2;flex-direction:column;align-self:stretch;overflow:auto}
+ .mapa-jogo .mesa-jogadores .player{flex:0 0 auto;grid-template-columns:22px minmax(0,1fr);padding:3px}
+ .mapa-jogo .player .avatar{width:22px;height:22px}
+ .mapa-jogo .player b,.mapa-jogo .player-saldo{font-size:11px}
+ .mapa-jogo #barraAcoes.barra-acoes{grid-template-columns:1fr;align-content:center;gap:5px;padding:6px;border-top:0;border-left:2px solid #d6ad58;overflow:auto}
+ .mapa-jogo .barra-principal,.mapa-jogo .barra-gavetas{display:grid;grid-template-columns:1fr}
+ .mapa-jogo .barra-gavetas{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mapa-jogo .barra-gaveta{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.mapa-jogo button,.mapa-jogo .gaveta,.mapa-jogo .janela-contextual{transition:none}}
