@@ -1,5 +1,5 @@
 // MAP EXPERIENCE · M1: mesa com o tabuleiro grande, HUD compacto, barra de ações embaixo e gavetas.
-// Celular em pé (360, 390 e 430 px), celular deitado, computador (1280 e 1920); 2, 4, 6 e 8 jogadores; 2D e 3D.
+// Celular em pé (360, 390 e 430 px), celular deitado, computador (1024, 1280x720/800, 1920 e 2560x1440); 2, 4, 6 e 8 jogadores; 2D e 3D.
 // Confere: a página não rola, o tabuleiro ocupa a maior parte da tela, "Jogar dados" aparece sem rolar,
 // textos com pelo menos 11 px (fora das casas do mapa), gavetas abrem e fecham (botão, X, fundo e Esc),
 // ficha da casa ao tocar no mapa, e a janela de decisão não cobre a casa onde o peão parou.
@@ -22,6 +22,8 @@ const CASOS = [
   { nome: 'computador 1280x800, 6 jogadores, 2D', ap: { viewport: { width: 1280, height: 800 } }, n: 6, visao: '2d' },
   { nome: 'computador 1024x600, 4 jogadores, 2D', ap: { viewport: { width: 1024, height: 600 } }, n: 4, visao: '2d' },
   { nome: 'computador 1920x1080, 8 jogadores, 3D', ap: { viewport: { width: 1920, height: 1080 } }, n: 8, visao: '3d' },
+  { nome: 'computador 2560x1440, 4 jogadores, 3D', ap: { viewport: { width: 2560, height: 1440 } }, n: 4, visao: '3d' },
+  { nome: 'computador 1280x720, 2 jogadores, 3D', ap: { viewport: { width: 1280, height: 720 } }, n: 2, visao: '3d' },
 ];
 
 async function abrir(browser, c) {
