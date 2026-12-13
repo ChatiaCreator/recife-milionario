@@ -293,6 +293,7 @@
   const duracaoPasso = casas => rapido() ? 45 : Math.max(80, Math.min(145, Math.round(1600 / Math.max(1, casas))));
 
   const som = nome => !!(window.Sons && window.Sons.tocar(nome));   // js/sons.js (sem arquivo de áudio)
+  const falar = nome => !!(window.Locutor && window.Locutor.falar(nome));   // js/locutor.js (voz gravada)
   async function animarRolagem(novo) {
     animando = true; clearTimeout(timer);
     // Tudo vem da jogada recebida (novo): quem se moveu, de onde, quantas casas e para onde foi levado.
@@ -341,6 +342,13 @@
       const p = novo.players[quem];
       chegada = { quem, casa: p.pos, estado: p.preso && !presoAntes ? 'preso' : p.preso ? 'parado' : 'chegou', ate: Date.now() + SEGURA_CHEGADA };
       if (chegada.estado === 'preso') som('preso');
+      // Locutor: só o que aconteceu com você (os outros jogadores ficam no som)
+      if (quem === EU && !p.dead) {
+        if (passos.some(ps => ps.tipo === 'andar' && ps.de + ps.casas >= 40) && !p.preso) falar('partida');
+        if (chegada.estado === 'preso') falar('preso');
+        else if (!p.preso) falar('casa-' + p.pos);
+        if (novo.extra && !p.preso) falar('dupla');
+      }
       S = novo; selecionado = S.players[S.turn].pos;
       depois();
       setTimeout(desenhar3d, SEGURA_CHEGADA + 30);   // a câmera solta a casa de chegada e volta à visão geral
@@ -531,7 +539,7 @@
 
   function observarMudancas() {
     const antes = visto; visto = S;
-    if (!antes || antes === S || antes.players.length !== S.players.length) { if (!antes) { ultimas = {}; pagamentoVisto = ''; } return; }
+    if (!antes || antes === S || antes.players.length !== S.players.length) { if (!antes) { ultimas = {}; pagamentoVisto = ''; if (window.Locutor) Locutor.preparar(); if (!S.n) falar('inicio'); } return; }
     // 1) Saldos que mudaram
     S.players.forEach((p, j) => { const a = antes.players[j].cash; if (a !== p.cash && !p.dead) contarSaldo(j, saldos[j] ? saldos[j].v : a, p.cash); });
     // 2) Moedas: pagamento na casa, compra, leilão e obra
@@ -540,6 +548,10 @@
     if (novoPg && chave !== pagamentoVisto) {
       pagamentoVisto = chave;
       som(pg.tipo === 'sorte' ? 'carta' : pg.tipo === 'reves' ? 'reves' : pg.para === EU ? 'moeda' : 'pagar');
+      if (pg.tipo === 'sorte' && pg.para === EU) falar('deubom');
+      else if (pg.tipo === 'reves' && pg.de === EU) falar('aperreio');
+      else if (pg.tipo === 'aluguel' && pg.de === EU) falar('aluguel');
+      else if (pg.tipo === 'aluguel' && pg.para === EU) falar('recebeu');
       if (pg.tipo === 'aluguel') moeda({ jogador: pg.de }, { jogador: pg.para }, pg.valor, 'aluguel');
       else if (pg.tipo === 'sorte') moeda({ casa: pg.casa }, { jogador: pg.para }, pg.valor, 'sorte');
       else moeda({ jogador: pg.de }, { casa: pg.casa }, pg.valor, pg.tipo);
@@ -552,20 +564,28 @@
         if (pagou > 0 && antes.players.some((q, k) => k !== dono && q.cash < S.players[k].cash) === false) moeda({ jogador: dono }, { casa: i }, pagou, antes.auction ? 'leilao' : 'compra');
         feitos.push({ j: dono, t: (antes.auction ? 'arrematou ' : 'comprou ') + NOMES[i] });
         som('compra');
+        if (dono === EU) falar(antes.auction ? 'arremate' : 'compra');
       }
       if ((S.levels[i] || 0) > (antes.levels[i] || 0) && dono !== undefined) {
         moeda({ jogador: dono }, { casa: i }, PROPS[i].cost, 'obra');
         feitos.push({ j: dono, t: 'construiu ' + ESTAGIOS[S.levels[i]] });
         som('obra');
+        if (dono === EU) falar(S.levels[i] >= ESTAGIOS.length - 1 ? 'complexo' : 'obra');
       }
-      if (S.mortgages[i] && !antes.mortgages[i] && dono !== undefined) { feitos.push({ j: dono, t: 'hipotecou ' + NOMES[i] }); som('hipoteca'); }
+      if (S.mortgages[i] && !antes.mortgages[i] && dono !== undefined) { feitos.push({ j: dono, t: 'hipotecou ' + NOMES[i] }); som('hipoteca'); if (dono === EU) falar('hipoteca'); }
     }
     if (novoPg && pg.tipo === 'aluguel') feitos.push({ j: pg.de, t: 'pagou ' + fmt(pg.valor) + ' de aluguel' });
     else if (novoPg && pg.tipo === 'sorte') feitos.push({ j: pg.para, t: 'ganhou ' + fmt(pg.valor) });
     else if (novoPg) feitos.push({ j: pg.de, t: 'pagou ' + fmt(pg.valor) });
     // Sua vez começou / faltou dinheiro para você
-    if (S.phase !== 'over' && S.turn === EU && S.players[EU] && !S.players[EU].isBot && (antes.turn !== EU || antes.phase === 'over') && R.quemJoga(S) === EU) som('vez');
-    if (S.divida && S.divida.jogador === EU && !antes.divida) som('alerta');
+    const vezNova = S.phase !== 'over' && S.turn !== antes.turn && !S.players[S.turn].dead;
+    if (S.phase !== 'over' && S.turn === EU && S.players[EU] && !S.players[EU].isBot && (antes.turn !== EU || antes.phase === 'over') && R.quemJoga(S) === EU) { som('vez'); falar('vez'); }
+    else if (vezNova && S.turn !== EU && (!S.players[S.turn].isBot || $('speed').value !== 'fast')) falar('vez-' + personagemDe(S.turn));
+    if (S.divida && S.divida.jogador === EU && !antes.divida) { som('alerta'); falar('faltou'); }
+    if (S.auction && !antes.auction) falar('leilao');
+    if (S.players[EU] && antes.players[EU].preso && !S.players[EU].preso && !S.players[EU].dead) falar('solto');
+    if (S.players.some((q, k) => q.dead && !antes.players[k].dead)) falar('faliu');
+    if (S.limit && S.round !== antes.round && S.round === S.limit && S.phase !== 'over') falar('ultima');
     // 3) Última jogada de cada um: onde parou e o que fez
     const quem = S.turn, p = S.players[quem];
     if (S.ultimaAcao === 'roll' && S.n !== antes.n) {
@@ -673,6 +693,7 @@
       const resta = Math.max(0, relogio.ate - Date.now()), seg = Math.ceil(resta / 1000), meu = relogio.quem === EU;
       box.dataset.fase = relogio.fase; box.dataset.meu = meu ? 'true' : 'false';
       box.dataset.urgente = relogio.fase !== 'encerrar' && resta <= 5000 ? 'true' : 'false';
+      if (meu && box.dataset.urgente === 'true' && !relogio.avisou) { relogio.avisou = true; falar('tempo'); }
       box.style.setProperty('--resta', (resta / relogio.total).toFixed(3));
       $('relogioTexto').textContent = relogio.fase === 'encerrar' ? 'Encerrando…' : (meu ? ROTULO_RELOGIO[relogio.fase] : S.players[relogio.quem].name) + ' · ' + seg + ' s';
       $('relogioBarra').style.transform = 'scaleX(' + (resta / relogio.total).toFixed(3) + ')';
@@ -1050,6 +1071,7 @@
     fecharGavetas(); fecharFicha();
     box.classList.remove('hidden');
     som(venceu === EU ? 'vitoria' : 'reves');   // fanfarra só para quem venceu
+    falar(venceu === EU ? 'vitoria' : 'fim');
     $('fimTitulo').focus({ preventScroll: true });
     // Festa curta: troféu, estrelas e confete sobre a tela (sem movimento reduzido)
     const r = box.querySelector('.studio-victory').getBoundingClientRect();
@@ -1610,13 +1632,24 @@
     $('somMenu').textContent = ligado ? '🔊 Som ligado' : '🔇 Som desligado';
     $('somLigado').checked = ligado;
     $('somVolume').value = Math.round(S0.volume() * 100);
-    $('somVolume').disabled = !ligado;
+    $('somVolume').disabled = !ligado && !(window.Locutor && Locutor.ligado());
+    if (window.Locutor) {
+      const fala = Locutor.ligado();
+      $('locutorMenu').setAttribute('aria-pressed', String(fala));
+      $('locutorMenu').textContent = fala ? '🎙️ Locutor ligado' : '🎙️ Locutor desligado';
+      $('locutorLigado').checked = fala;
+    }
   }
   if (window.Sons) {
     $('somMenu').onclick = () => { Sons.ligar(!Sons.ligado()); pintarSom(); som('moeda'); };
     $('somLigado').addEventListener('change', () => { Sons.ligar($('somLigado').checked); pintarSom(); som('moeda'); });
     $('somVolume').addEventListener('input', () => Sons.definirVolume($('somVolume').value / 100));
     $('somVolume').addEventListener('change', () => som('moeda'));   // amostra do volume ao soltar
+    if (window.Locutor) {
+      const trocar = v => { Locutor.ligar(v); pintarSom(); if (v) falar('vez'); };   // amostra da voz ao ligar
+      $('locutorMenu').onclick = () => trocar(!Locutor.ligado());
+      $('locutorLigado').addEventListener('change', () => trocar($('locutorLigado').checked));
+    } else { $('locutorMenu').classList.add('hidden'); $('locutorLigado').closest('label').classList.add('hidden'); }
     pintarSom();
   } else { $('somMenu').classList.add('hidden'); document.querySelectorAll('.som-opcao').forEach(e => e.classList.add('hidden')); }
   addEventListener('resize', () => { if (S && !$('game').classList.contains('hidden')) { organizarMesa(); posicionarJanela(); } });
