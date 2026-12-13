@@ -92,6 +92,9 @@
   // Construções PC V2 (candidatas do GPT, teste): ?prediospremium usa models/buildings/premium/ no Premium do computador
   // Desde a v0.9.10 os prédios novos do GPT são o padrão no Premium do computador; ?prediosoriginais volta aos de antes.
   const PREDIOS_PREMIUM = !BUSCA.has('prediosoriginais');
+  // Fundo premium do tabuleiro (GPT, experimental): ?texturapremium troca img/cidade.webp por img/cidade-premium.webp (2048×2048) no 2D e no 3D
+  const TEXTURA_PREMIUM = BUSCA.has('texturapremium');
+  const FUNDO_TABULEIRO = TEXTURA_PREMIUM ? 'img/cidade-premium.webp' : 'img/cidade.webp';
   const AJUSTE_PREMIUM = MAPA_PREMIUM ? { luz: BUSCA.get('luz') || undefined, tom: BUSCA.get('tom') || undefined, exposicao: numero('exposicao'), camera: numero('camera') } : {};
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
@@ -137,7 +140,7 @@
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],
         aoTocarCasa: i => abrirFicha(i),
-        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM,
+        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, texturaPremium: TEXTURA_PREMIUM,
       });
       if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
       vista3d = v; desenhar3d();
@@ -729,7 +732,7 @@
   function criarTabuleiro() {
     const b = $('board'); b.replaceChildren(); casas.length = 0;
     const centro = el('div', undefined, 'center');
-    centro.style.backgroundImage = 'linear-gradient(#052c4310,#052c4330),url(img/cidade.webp)';
+    centro.style.backgroundImage = 'linear-gradient(#052c4310,#052c4330),url(' + FUNDO_TABULEIRO + ')';
     const logo = el('img'); logo.src = 'img/logo.webp'; logo.alt = '';
     const dados = el('div'); dados.id = 'dice';
     centro.append(logo, dados); b.append(centro);
@@ -1329,7 +1332,7 @@
       if (!abrindoVitrine) return;
       caixa.classList.remove('hidden');
       const v = await m.criar(caixa, { NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, rotulo: i => ROTULO[i] || NOMES[i], aoTocarCasa: () => { },
-        vitrine: true, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM });
+        vitrine: true, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, texturaPremium: TEXTURA_PREMIUM });
       if (!abrindoVitrine) { v.destruir(); caixa.classList.add('hidden'); return; }
       vitrine = v;
       // Exemplo fixo: Boa Viagem, Marco Zero e Recife Antigo construídos; quatro peões espalhados
