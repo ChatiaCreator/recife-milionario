@@ -1281,10 +1281,11 @@
   const telas = ['menu', 'lobby', 'game'];
   const mostrarTela = id => { telas.forEach(t => $(t).classList.toggle('hidden', t !== id)); if (id === 'menu') ligarVitrine(); else desligarVitrine(); };
 
-  // Vitrine da tela inicial (computador): o tabuleiro 3D girando devagar atrás do menu, com prédios e peões
-  // de exemplo. Só com tela grande, mouse e WebGL; ?semvitrine desliga. Some ao entrar numa sala ou partida.
+  // Vitrine da tela inicial (computador): o tabuleiro 3D em balanço atrás do menu, com prédios e peões de exemplo.
+  // Desde a v0.9.15 fica desligada (o dono preferiu o menu só com a imagem); ?vitrine liga, por exemplo para gravar
+  // vídeo. Só com tela grande, mouse e WebGL. Some ao entrar numa sala ou partida.
   let vitrine = null, abrindoVitrine = false;
-  const querVitrine = () => !BUSCA.has('semvitrine') && matchMedia('(min-width: 1024px) and (min-height: 550px) and (pointer: fine)').matches;
+  const querVitrine = () => BUSCA.has('vitrine') && matchMedia('(min-width: 1024px) and (min-height: 550px) and (pointer: fine)').matches;
   async function ligarVitrine() {
     if (vitrine || abrindoVitrine || !querVitrine()) return;
     const caixa = $('vitrine');
