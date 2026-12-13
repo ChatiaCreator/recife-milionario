@@ -1,4 +1,5 @@
-// Texturas Premium V4 (?texturav4=acetinado|suave, experimental): img/cidade-v4-*.webp 2048×2048 no miolo do 3D
+// Fundo acetinado V4 (padrão desde a v0.9.23): img/cidade-v4-acetinado.webp 2048×2048 no miolo do 3D. ?texturav4=original
+// volta ao fundo antigo (diagnóstico); variantes rejeitadas (?texturav4=suave, ?menuv4) não ligam nada.
 // (e no 2D), sem esticar, com mipmaps, filtro trilinear, sRGB e anisotropia de até 16× (limitada pela placa).
 // Compara com o fundo de sempre em Full HD e QHD: logo, 40 casas, dados, construções e personagens intactos,
 // tempo de carga, chamadas de desenho e nitidez do miolo (variância do laplaciano na captura).
@@ -36,7 +37,7 @@ const nitidez = async (page, r) => page.evaluate(async ([b64, r]) => {
   const browser = await chromium.launch({ args: ARGS });
   for (const [nome, tela] of [['Full HD', { width: 1920, height: 1080 }], ['QHD', { width: 2560, height: 1440 }]]) {
     const res = {};
-    for (const [rot, busca] of [['original', '?semvitrine'], ['acetinado', '?semvitrine&texturav4=acetinado'], ['suave', '?semvitrine&texturav4=suave']]) {
+    for (const [rot, busca] of [['original', '?semvitrine&texturav4=original'], ['acetinado', '?semvitrine']]) {
       console.log(nome + ' · ' + rot);
       const { ctx, page, faltando } = await abrir(browser, tela, busca);
       await page.waitForFunction(() => { const v = window.__jogo.vista3d(); return v && v.fundo().largura && v.fundo().logo && v.modelosCarregados().includes('foliao') && v.personagens().length === 4; }, null, { timeout: 120000 });
@@ -49,10 +50,10 @@ const nitidez = async (page, r) => page.evaluate(async ([b64, r]) => {
         return { casas: [...Array(40)].map((_, i) => v.casaNaTela(i)).every(dentro), dados: v.dadosNaTela().every(dentro), centro: v.casaNaTela(0) && [r.left + r.width / 2, r.top + r.height / 2], pers: v.personagens(), mod: v.modelosCarregados() };
       });
       if (rot !== 'original') {
-        ok(f.premium && f.arquivo === 'img/cidade-v4-' + rot + '.webp' && !f.falhou, nome + ': carregou img/cidade-v4-' + rot + '.webp');
+        ok(f.premium && f.arquivo === 'img/cidade-v4-' + rot + '.webp' && !f.falhou, nome + ': sem parâmetro, carregou img/cidade-v4-' + rot + '.webp');
         ok(f.largura === 2048 && f.altura === 2048 && f.tela === 2048, nome + ': imagem 2048×2048 no miolo de ' + f.tela + '×' + f.tela + ' (1 para 1, sem esticar)');
         ok(f.aniso === Math.min(16, f.anisoGpu) && f.mipmaps && f.trilinear && f.srgb, nome + ': anisotropia ' + f.aniso + '× (placa permite ' + f.anisoGpu + '×), mipmaps, trilinear, sRGB');
-      } else ok(f.arquivo === 'img/cidade.webp' && !f.premium, nome + ': sem o parâmetro, o fundo de sempre');
+      } else ok(f.arquivo === 'img/cidade.webp' && !f.premium, nome + ': ?texturav4=original volta ao fundo antigo');
       ok(f.logo, nome + ' · ' + rot + ': logo desenhado no miolo');
       ok(tela3d.casas && tela3d.dados, nome + ' · ' + rot + ': 40 casas e dados na tela');
       ok(tela3d.pers.length === 4 && ['terreno', 'casa', 'sobrado', 'edificio', 'complexo'].every(n => tela3d.mod.includes(n)), nome + ' · ' + rot + ': personagens e construções carregados');
@@ -71,25 +72,51 @@ const nitidez = async (page, r) => page.evaluate(async ([b64, r]) => {
       ok(j.jogo === 5 && j.peao === 5, nome + ' · ' + rot + ': jogada normal (peão na casa ' + j.peao + ')');
       await ctx.close();
     }
-    for (const v of ['acetinado', 'suave']) ok(res[v].chamadas === res.original.chamadas && res[v].tri === res.original.tri, nome + ' · ' + v + ': mesmas chamadas de desenho e triângulos (' + res[v].chamadas + ', ' + res[v].tri + ')');
-    console.log('       nitidez do miolo: original ' + res.original.nit.toFixed(0) + ' · acetinado ' + res.acetinado.nit.toFixed(0) + ' · suave ' + res.suave.nit.toFixed(0));
+    for (const v of ['acetinado']) ok(res[v].chamadas === res.original.chamadas && res[v].tri === res.original.tri, nome + ' · ' + v + ': mesmas chamadas de desenho e triângulos (' + res[v].chamadas + ', ' + res[v].tri + ')');
+    console.log('       nitidez do miolo: original ' + res.original.nit.toFixed(0) + ' · acetinado ' + res.acetinado.nit.toFixed(0));
   }
   console.log('2D e menu');
-  for (const [rot, busca, cidade, menu] of [['original', '?semvitrine', null, null], ['acetinado', '?semvitrine&texturav4=acetinado', 'cidade-v4-acetinado', 'menu-v4-acetinado'],
-    ['suave', '?semvitrine&texturav4=suave', 'cidade-v4-suave', 'menu-v4-suave'], ['atalho', '?semvitrine&texturapremium', 'cidade-v4-acetinado', 'menu-v4-acetinado'], ['valor errado', '?semvitrine&texturav4=xyz', null, null]]) {
+  for (const [rot, busca, cidade] of [['padrão', '?semvitrine', 'cidade-v4-acetinado'], ['original', '?semvitrine&texturav4=original', null],
+    ['suave (rejeitada)', '?semvitrine&texturav4=suave', 'cidade-v4-acetinado'], ['menuv4 (rejeitado)', '?semvitrine&menuv4', 'cidade-v4-acetinado']]) {
+    const menu = null;
     const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
     await ctx.addInitScript(() => { localStorage.setItem('recife-visao', '2d'); });
     const page = await ctx.newPage();
     page.on('pageerror', e => erros.push(busca + ': ' + e.message));
     await page.goto(URL + busca); await page.waitForTimeout(600);
     const m = await page.evaluate(() => getComputedStyle(document.getElementById('menu')).backgroundImage);
-    ok(menu ? m.includes(menu + '.webp') && m.indexOf(menu) < m.indexOf('menu-por-do-sol') : !/menu-v4/.test(m) && /menu-por-do-sol/.test(m), 'menu ' + rot + ': ' + (menu || 'fundo de sempre') + (menu ? ' (com o de sempre por baixo)' : ''));
-    if (rot === 'acetinado' || rot === 'original') await page.screenshot({ path: OUT + 'menu-' + rot + '.png' });
+    ok(menu ? m.includes(menu + '.webp') && m.indexOf(menu) < m.indexOf('menu-por-do-sol') : !/menu-v4/.test(m) && /menu-por-do-sol/.test(m), 'menu ' + rot + ': fundo de sempre (menu-por-do-sol)');
+    ok(await page.evaluate(() => !document.querySelector('.v4-nav') && !document.documentElement.dataset.v4Menu), 'menu ' + rot + ': menu de sempre, sem telas V4');
+    if (rot === 'padrão') await page.screenshot({ path: OUT + 'menu.png' });
     await page.fill('#name', 'Ana'); await page.selectOption('#count', '4'); await page.selectOption('#mode', 'resenha'); await page.click('#start');
     await page.waitForFunction(() => window.__jogo && window.__jogo.estado() && document.querySelector('#board .center'), null, { timeout: 30000 });
     const bg = await page.evaluate(() => getComputedStyle(document.querySelector('#board .center')).backgroundImage);
     ok(cidade ? bg.includes(cidade + '.webp') && /cidade\.webp/.test(bg) : !/cidade-v4/.test(bg) && /cidade\.webp/.test(bg), '2D ' + rot + ': ' + (cidade || 'fundo de sempre'));
-    if (rot !== 'atalho' && rot !== 'valor errado') await page.screenshot({ path: OUT + '2D-' + rot + '.png' });
+    if (rot === 'padrão' || rot === 'original') await page.screenshot({ path: OUT + '2D-' + rot.replace('ã', 'a') + '.png' });
+    await ctx.close();
+  }
+  console.log('Arquivo faltando e celular');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    await ctx.route('**/img/cidade-v4-acetinado.webp*', r => r.abort());
+    await ctx.addInitScript(() => { localStorage.setItem('recife-visao', '3d'); });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => erros.push('faltando: ' + e.message));
+    await page.goto(URL + '?semvitrine'); await page.fill('#name', 'Ana'); await page.click('#start');
+    await page.waitForFunction(() => { const v = window.__jogo && window.__jogo.vista3d(); return v && v.fundo().largura; }, null, { timeout: 120000 });
+    const f = await page.evaluate(() => window.__jogo.vista3d().fundo());
+    ok(f.falhou && f.arquivo === 'img/cidade.webp', '3D sem o arquivo acetinado: volta ao img/cidade.webp');
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ ...require('playwright').devices['Pixel 7'] });
+    await ctx.addInitScript(() => { localStorage.setItem('recife-visao', '3d'); });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => erros.push('celular: ' + e.message));
+    await page.goto(URL); await page.fill('#name', 'Ana'); await page.click('#start');
+    await page.waitForFunction(() => { const v = window.__jogo && window.__jogo.vista3d(); return v && v.fundo().largura; }, null, { timeout: 120000 });
+    const f = await page.evaluate(() => window.__jogo.vista3d().fundo());
+    ok(f.arquivo === 'img/cidade-v4-acetinado.webp' && f.aniso <= 4, 'celular: fundo acetinado com o filtro do perfil equilibrado (anisotropia ' + f.aniso + '×)');
     await ctx.close();
   }
   await browser.close();

@@ -69,6 +69,7 @@ function carregarImagem(src) {
 
 export async function criar(container, op) {
   const { NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, rotulo, aoTocarCasa } = op;
+  const ESPECIAL = op.ESPECIAL || {};   // ícones SVG das casas especiais (v0.9.23); sem arquivo = emoji do SIMBOLO
   let assinaturaTex = '', ultimo = null, vivo = true;
   const movimentoReduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -116,8 +117,8 @@ export async function criar(container, op) {
   }
   // Câmera da visão geral: ângulo a partir da vertical (hoje ~33° no computador e ~22° no celular)
   if (PREMIUM && AJ.camera) camera.position.set(0, 12.2, 0.45 + 12.2 * Math.tan(AJ.camera * Math.PI / 180));
-  // Materiais V4 acetinados (GPT, experimental): ?materiaisv4, só no Premium do computador. Moldura nogueira, friso bronze
-  // fosco, peões e dados com pouco verniz, luz difusa. Sem o parâmetro (ou no celular), tudo como antes.
+  // Materiais V4 acetinados (GPT), padrão desde a v0.9.23, só no Premium do computador (?materiaisv4=0 desliga). Moldura nogueira, friso bronze
+  // fosco, peões e dados com pouco verniz, luz difusa. No celular e nos perfis leves, tudo como antes.
   const acetinado = !!op.materiaisV4 && !leve && qualidade === 'premium';
   const quente = PREMIUM && AJ.luz === 'quente';
   cena.add(acetinado ? new THREE.HemisphereLight(0xe8edf1, 0x667078, 1.25) : quente ? new THREE.HemisphereLight(0xd9efff, 0x526775, 1.15) : new THREE.HemisphereLight(0xfff6e0, 0x284860, 1.6));
@@ -162,21 +163,21 @@ export async function criar(container, op) {
     superficie(I, B, -I, I, PPU_FAIXA),    // direita
   ];
   const centro = superficie(-I, I, -I, I, 2048 / 9);
-  // Fundo premium (?texturav4=acetinado|suave; op.texturaPremium = arquivo): img/cidade-v4-*.webp (2048×2048) no miolo de 2048×2048 (1 pixel da imagem
-  // por pixel da textura, sem esticar). Mipmaps + filtro trilinear + sRGB e anisotropia de até 16×, limitada pela
-  // placa de vídeo, em qualquer perfil. Se o arquivo faltar, volta ao img/cidade.webp.
+  // Fundo acetinado V4, padrão desde a v0.9.23 (op.texturaPremium = arquivo; ?texturav4=original desliga): img/cidade-v4-acetinado.webp (2048×2048) no miolo de 2048×2048 (1 pixel da imagem
+  // por pixel da textura, sem esticar). Mipmaps + filtro trilinear + sRGB e anisotropia do perfil (até 16× no Premium), limitada pela
+  // placa de vídeo. Se o arquivo faltar, volta ao img/cidade.webp.
   const FUNDO_PREMIUM = !!op.texturaPremium;
   const fundoInfo = { arquivo: FUNDO_PREMIUM ? op.texturaPremium : 'img/cidade.webp', premium: FUNDO_PREMIUM, largura: 0, altura: 0, ms: null, tela: centro.tela.width };
   if (FUNDO_PREMIUM) {
     const t = centro.tex;
-    t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+    t.anisotropy = maxAniso;   // segue o perfil (econômico 2, equilibrado 4, premium até 16)
     t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
     t.colorSpace = THREE.SRGBColorSpace;
   }
   let ctx = faixas[0].ctx;
 
   const imagens = {};
-  const pendentes = [['cidade', fundoInfo.arquivo], ['logo', 'img/logo.webp'], ...Object.entries(ARTE)];
+  const pendentes = [['cidade', fundoInfo.arquivo], ['logo', 'img/logo.webp'], ...Object.entries(ARTE), ...Object.entries(ESPECIAL).map(([i, src]) => ['s' + i, src])];
   const t0Fundo = performance.now();
   Promise.all(pendentes.map(async ([k, src]) => {
     imagens[k] = await carregarImagem(src);
@@ -264,6 +265,9 @@ export async function criar(container, op) {
         const h = Math.max(20, fim - y - 4), w = 2 * m - 12, esc = Math.max(w / im.width, h / im.height);
         ctx.save(); ctx.beginPath(); ctx.rect(-w / 2, y, w, h); ctx.clip();
         ctx.drawImage(im, -im.width * esc / 2, y + (h - im.height * esc) / 2, im.width * esc, im.height * esc); ctx.restore();
+      } else if (imagens['s' + i]) {
+        const tam = Math.min(64, Math.max(28, fim - y - 4));
+        ctx.drawImage(imagens['s' + i], -tam / 2, (y + fim) / 2 - tam / 2, tam, tam);
       } else if (EMOJI[i] || SIMBOLO[i]) {
         const tam = Math.min(52, Math.max(24, fim - y - 4));
         ctx.font = tam + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';

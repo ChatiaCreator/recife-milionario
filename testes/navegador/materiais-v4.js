@@ -1,7 +1,7 @@
-// Materiais V4 acetinados (?materiaisv4, experimental, GPT PR #51): só no Premium do computador.
-// Compara o 3D de sempre com ?materiaisv4 e ?materiaisv4&texturav4=acetinado (Full HD e 1280×720):
+// Materiais V4 acetinados (GPT PR #51), padrão desde a v0.9.23, só no Premium do computador.
+// Compara ?materiaisv4=0 (antigos, diagnóstico) com o padrão e com o padrão sem a textura acetinada (Full HD e 1280×720):
 // casas, dados, peões e construções na tela, mesmas chamadas de desenho e triângulos, jogada normal.
-// No celular o parâmetro não muda nada. Capturas em /tmp/materiais-v4-*.png.
+// No celular os materiais continuam os antigos. Capturas em /tmp/materiais-v4-*.png.
 // Uso: python3 -m http.server 8765   e depois   node testes/navegador/materiais-v4.js [url]
 const { chromium, devices } = require('playwright');
 const URL = process.argv[2] || 'http://127.0.0.1:8765/';
@@ -28,7 +28,7 @@ async function abrir(browser, opcoes, busca) {
   const browser = await chromium.launch({ args: ARGS });
   for (const [nome, tela] of [['Full HD', { width: 1920, height: 1080 }], ['1280x720', { width: 1280, height: 720 }]]) {
     const res = {};
-    for (const [rot, busca, liga] of [['original', '?semvitrine', false], ['materiais', '?semvitrine&materiaisv4', true], ['materiais+textura', '?semvitrine&materiaisv4&texturav4=acetinado', true]]) {
+    for (const [rot, busca, liga] of [['original', '?semvitrine&materiaisv4=0&texturav4=original', false], ['materiais', '?semvitrine&texturav4=original', true], ['materiais+textura', '?semvitrine', true]]) {
       console.log(nome + ' · ' + rot);
       const { ctx, page, faltando } = await abrir(browser, { viewport: tela, deviceScaleFactor: 1 }, busca);
       const info = await page.evaluate(() => {
@@ -57,8 +57,8 @@ async function abrir(browser, opcoes, busca) {
   }
   console.log('Celular');
   {
-    const { ctx, page } = await abrir(browser, { ...devices['Pixel 7'] }, '?semvitrine&materiaisv4');
-    ok(await page.evaluate(() => window.__jogo.vista3d().materiaisV4()) === false, 'celular com ?materiaisv4: nada muda');
+    const { ctx, page } = await abrir(browser, { ...devices['Pixel 7'] }, '?semvitrine');
+    ok(await page.evaluate(() => window.__jogo.vista3d().materiaisV4()) === false, 'celular: materiais de sempre (perfil leve)');
     await ctx.close();
   }
   await browser.close();
