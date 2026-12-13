@@ -65,8 +65,11 @@ const encerrar = page => page.evaluate(() => window.__jogo.enviar({ type: 'endTu
     await page.waitForFunction(() => (window.__jogo.estado().levels[3] || 0) === 1, null, { timeout: 5000 });
     const subindo = await page.evaluate(() => new Promise(r => requestAnimationFrame(() => r(window.__jogo.vista3d().obrasSubindo()))));
     ok(subindo.length === 1 && subindo[0] > 0 && subindo[0] < 1.25, 'no 3D a construção nova sobe do chão (escala ' + subindo.join(',') + ')');
+    const poeira = await page.evaluate(() => window.__jogo.vista3d().efeitosObra());
+    ok(poeira >= 9, 'poeira e brilho da obra aparecem (' + poeira + ' partículas)');
     await page.waitForTimeout(900);
     ok((await page.evaluate(() => window.__jogo.vista3d().obrasSubindo().length)) === 0, 'a animação termina em menos de 1 s');
+    ok((await page.evaluate(() => window.__jogo.vista3d().efeitosObra())) === 0, 'a poeira some sozinha (nada fica sobrando na cena)');
     ok((await page.evaluate(() => window.__jogo.vista3d().predios()[3] && window.__jogo.vista3d().predios()[3].nivel)) === 1, 'peça de nível 1 no 3D');
     const st = await page.evaluate(() => ({ cash: window.__jogo.estado().players[0].cash, obra: window.__jogo.estado().obra }));
     ok(cash0 - st.cash > 0 && st.obra === null, 'pagou a obra e não pode construir de novo nesta visita');

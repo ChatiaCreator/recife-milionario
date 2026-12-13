@@ -75,7 +75,8 @@
   });
   const numero = k => { const v = parseFloat(BUSCA.get(k)); return Number.isFinite(v) ? v : undefined; };
   // Construções PC V2 (candidatas do GPT, teste): ?prediospremium usa models/buildings/premium/ no Premium do computador
-  const PREDIOS_PREMIUM = BUSCA.has('prediospremium');
+  // Desde a v0.9.10 os prédios novos do GPT são o padrão no Premium do computador; ?prediosoriginais volta aos de antes.
+  const PREDIOS_PREMIUM = !BUSCA.has('prediosoriginais');
   const AJUSTE_PREMIUM = MAPA_PREMIUM ? { luz: BUSCA.get('luz') || undefined, tom: BUSCA.get('tom') || undefined, exposicao: numero('exposicao'), camera: numero('camera') } : {};
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
