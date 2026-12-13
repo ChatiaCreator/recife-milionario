@@ -5,11 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recife Milionário • V0.5</title>
 <!-- ?v=… muda a cada atualização: o celular nunca mistura a página nova com arquivos antigos guardados (cache) -->
-<link rel="stylesheet" href="css/estilo.css?v=0.9.12">
+<link rel="stylesheet" href="css/estilo.css?v=0.9.13">
 <!-- Complemento do Premium Game Studio (GPT): avatares, cartas, efeitos, vitória, menu e lobby. Vem depois do estilo.css. -->
-<link rel="stylesheet" href="css/premium-studio.css?v=0.9.12">
+<link rel="stylesheet" href="css/premium-studio.css?v=0.9.13">
 <!-- Estilo provisório da Etapa 3, só para funcionar. :where() não pesa nada: qualquer regra do css/estilo.css (GPT) vence. -->
 <style id="estilo-provisorio">
+/* Escolha de personagem no menu (#escolhaPersonagem, .personagem-opcao[aria-checked]) e retratos no lobby (.lobby-retrato) */
+:where(#escolhaPersonagem){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 10px}
+:where(.personagem-opcao){display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:10px;font-size:11px;line-height:1.2}
+/* peso de uma classe: vence o ".menu button" (largura 100%, margem) do estilo.css; o GPT pode mover para lá */
+.personagem-opcao:where(.menu *){margin:0;min-width:0;padding:4px 2px;overflow:hidden;text-overflow:ellipsis}
+:where(.personagem-opcao img){width:100%;max-width:64px;aspect-ratio:1;border-radius:8px;object-fit:cover}
+:where(.personagem-opcao[aria-checked="true"]){outline:3px solid #ffd76a;outline-offset:1px}
+:where(.escolha-titulo){margin:8px 0 2px;font-weight:700}
+:where(.lobby-jogador){display:flex;align-items:center;gap:8px}
+:where(.lobby-retrato){width:32px;height:32px;border-radius:7px;object-fit:cover}
+/* Retrato do cartão segue o personagem escolhido (data-personagem). Precisa de !important e um atributo a mais para vencer
+   o mapeamento por lugar (data-jogador) do premium-studio.css; o GPT pode trocar aquele mapeamento por este. */
+#players .player[data-jogador][data-personagem="foliao"] .avatar{background-image:url('img/avatars/01-foliao.webp')!important}
+#players .player[data-jogador][data-personagem="folia"] .avatar{background-image:url('img/avatars/02-folia.webp')!important}
+#players .player[data-jogador][data-personagem="empresario"] .avatar{background-image:url('img/avatars/03-empresario.webp')!important}
+#players .player[data-jogador][data-personagem="gamer"] .avatar{background-image:url('img/avatars/04-gamer.webp')!important}
+#players .player[data-jogador][data-personagem="cozinheira"] .avatar{background-image:url('img/avatars/05-cozinheira.webp')!important}
+#players .player[data-jogador][data-personagem="executivo"] .avatar{background-image:url('img/avatars/06-executivo.webp')!important}
+#players .player[data-jogador][data-personagem="estudante"] .avatar{background-image:url('img/avatars/07-estudante.webp')!important}
+#players .player[data-jogador][data-personagem="construtor"] .avatar{background-image:url('img/avatars/08-construtor.webp')!important}
 /* Dicas da gestão de imóveis (.acao-gestao: botão + small.dica; small.dica-motivo = por que está desligado). O GPT pode refazer no estilo.css. */
 :where(#manage .acao-gestao){margin:6px 0}
 :where(#manage .acao-gestao .dica){display:block;font-size:11px;line-height:1.35;opacity:.85;margin:0 3px}
@@ -80,6 +100,8 @@
     <p>V0.9 • Jogue com os amigos ou contra os bots</p>
     <p id="convite" class="hidden"></p>
     <input id="name" placeholder="Seu nome" maxlength="22" autocomplete="nickname">
+    <p class="escolha-titulo" id="escolhaTitulo">Escolha seu personagem</p>
+    <div id="escolhaPersonagem" class="escolha-personagem" role="radiogroup" aria-labelledby="escolhaTitulo"></div>
     <button id="resume" class="hidden">Continuar partida salva</button>
     <button id="voltarSala" class="hidden">Voltar para a sala</button>
     <h3>Jogar com amigos</h3>
@@ -254,10 +276,10 @@
 </main>
 <div id="aviso" class="hidden" role="alert"></div>
 
-<script src="js/vendor/peerjs.min.js?v=0.9.12"></script>
-<script src="js/regras.js?v=0.9.12"></script>
-<script src="js/bots.js?v=0.9.12"></script>
-<script src="js/rede.js?v=0.9.12"></script>
-<script src="js/interface.js?v=0.9.12"></script>
+<script src="js/vendor/peerjs.min.js?v=0.9.13"></script>
+<script src="js/regras.js?v=0.9.13"></script>
+<script src="js/bots.js?v=0.9.13"></script>
+<script src="js/rede.js?v=0.9.13"></script>
+<script src="js/interface.js?v=0.9.13"></script>
 </body>
 </html>
