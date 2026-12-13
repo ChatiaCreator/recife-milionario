@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recife Milionário • V0.5</title>
 <!-- ?v=… muda a cada atualização: o celular nunca mistura a página nova com arquivos antigos guardados (cache) -->
-<link rel="stylesheet" href="css/estilo.css?v=0.9.15">
+<link rel="stylesheet" href="css/estilo.css?v=0.9.16">
 <!-- Complemento do Premium Game Studio (GPT): avatares, cartas, efeitos, vitória, menu e lobby. Vem depois do estilo.css. -->
-<link rel="stylesheet" href="css/premium-studio.css?v=0.9.15">
+<link rel="stylesheet" href="css/premium-studio.css?v=0.9.16">
 <!-- Estilo provisório da Etapa 3, só para funcionar. :where() não pesa nada: qualquer regra do css/estilo.css (GPT) vence. -->
 <style id="estilo-provisorio">
+/* Som (v0.9.16): opções do Menu da partida uma por linha (.gaveta-opcao, .som-opcao, #somLigado, #somVolume) e botão #somMenu no menu inicial */
+:where(#gavetaMenu) > :where(#toMenu,.gaveta-opcao){display:flex;width:100%;margin:8px 0}
+:where(#gavetaMenu .gaveta-opcao){justify-content:space-between;align-items:center;gap:10px}
+:where(#somVolume){flex:1;max-width:60%}
 /* Escolha de personagem no menu (#escolhaPersonagem, .personagem-opcao[aria-checked]) e retratos no lobby (.lobby-retrato) */
 :where(#escolhaPersonagem){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 10px}
 :where(.personagem-opcao){display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:10px;font-size:11px;line-height:1.2}
@@ -130,6 +134,7 @@
       <button id="ajPadrao" type="button" class="leiloar">Voltar ao padrão</button>
     </div>
     <button id="start">JOGAR CONTRA OS BOTS</button>
+    <button id="somMenu" type="button" class="som-menu" aria-pressed="true">🔊 Som ligado</button>
     <p>Dinheiro fictício • Sem minigames</p>
   </div>
 </div>
@@ -247,6 +252,8 @@
     <button id="toMenu">Sair para o menu</button>
     <label class="gaveta-opcao">Velocidade dos bots <select id="speed"><option value="normal">Normal</option><option value="fast">Rápida</option></select></label>
     <label class="gaveta-opcao">Qualidade do 3D <select id="qualidade"><option value="auto">Automática</option><option value="economico">Econômica</option><option value="equilibrado">Equilibrada</option><option value="premium">Premium</option></select></label>
+    <label class="gaveta-opcao som-opcao">Efeitos sonoros <input type="checkbox" id="somLigado"></label>
+    <label class="gaveta-opcao som-opcao">Volume <input type="range" id="somVolume" min="0" max="100" step="5"></label>
     <details><summary>Como jogar</summary>
         <p>1. Jogue os dados. 2. Compre o imóvel livre ou recuse: ele vai a leilão entre os outros jogadores (quem recusou fica de fora), com lance inicial mínimo de metade do preço. 3. Pague aluguel se o imóvel for de outro jogador. 4. Complete um grupo para construir. 5. Encerre seu turno.</p>
         <p><b>Delegacia:</b> pague a fiança de R$ 50.000 antes de jogar ou tente tirar dupla. Na 3ª tentativa sem dupla, a fiança é cobrada e você anda.</p>
@@ -276,10 +283,11 @@
 </main>
 <div id="aviso" class="hidden" role="alert"></div>
 
-<script src="js/vendor/peerjs.min.js?v=0.9.15"></script>
-<script src="js/regras.js?v=0.9.15"></script>
-<script src="js/bots.js?v=0.9.15"></script>
-<script src="js/rede.js?v=0.9.15"></script>
-<script src="js/interface.js?v=0.9.15"></script>
+<script src="js/vendor/peerjs.min.js?v=0.9.16"></script>
+<script src="js/regras.js?v=0.9.16"></script>
+<script src="js/bots.js?v=0.9.16"></script>
+<script src="js/rede.js?v=0.9.16"></script>
+<script src="js/sons.js?v=0.9.16"></script>
+<script src="js/interface.js?v=0.9.16"></script>
 </body>
 </html>
