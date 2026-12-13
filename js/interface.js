@@ -1564,7 +1564,9 @@
   function sair() {
     if (sala && S && S.phase !== 'over' && !confirm(souAnfitriao() ? 'Sair? A partida fica salva neste aparelho e você pode reabrir a sala em "Continuar partida salva".' : 'Sair da partida? Você pode voltar depois pelo menu.')) return;
     if (conexao) conexao.fechar();
-    location.href = location.pathname;
+    // Volta ao menu mantendo os parâmetros de teste (?menuv4, ?texturav4…); só o convite (?sala=) sai
+    const q = new URLSearchParams(location.search); q.delete('sala');
+    location.href = location.pathname + (q.toString() ? '?' + q : '');
   }
 
   // ---------- Menu ----------
