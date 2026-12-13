@@ -292,6 +292,7 @@
   // Em caminhadas longas o passo acelera: nenhuma jogada passa de ~1,6 s andando
   const duracaoPasso = casas => rapido() ? 45 : Math.max(80, Math.min(145, Math.round(1600 / Math.max(1, casas))));
 
+  const som = nome => !!(window.Sons && window.Sons.tocar(nome));   // js/sons.js (sem arquivo de áudio)
   async function animarRolagem(novo) {
     animando = true; clearTimeout(timer);
     // Tudo vem da jogada recebida (novo): quem se moveu, de onde, quantas casas e para onde foi levado.
@@ -304,6 +305,7 @@
     destino = passos.length ? fimDoPasso(passos[0]) : null;
     atualizar();
     try {
+      som('dado');
       if (vista3d) {
         // Dados 3D: giram, quicam e param exatamente nas faces sorteadas (novo.dice). Só depois o peão anda.
         await vista3d.lancar(novo.dice, reduzido() ? 0 : fast ? 800 : 1700);
@@ -322,7 +324,7 @@
           for (let j = 1; j <= passo.casas; j++) {
             const pos = (passo.de + j) % 40;
             posVisual = { [passo.jogador]: pos }; trilha.push(pos);
-            pintarPeoes();
+            pintarPeoes(); som('passo');
             await dormir(Math.max(0, t0 + j * ms - performance.now()));   // aparelho lento: desconta o tempo de desenhar
           }
         } else {
@@ -338,6 +340,7 @@
       // Onde o jogador realmente parou (pode ser diferente do destino: "Vá preso", cartas, 3ª dupla)
       const p = novo.players[quem];
       chegada = { quem, casa: p.pos, estado: p.preso && !presoAntes ? 'preso' : p.preso ? 'parado' : 'chegou', ate: Date.now() + SEGURA_CHEGADA };
+      if (chegada.estado === 'preso') som('preso');
       S = novo; selecionado = S.players[S.turn].pos;
       depois();
       setTimeout(desenhar3d, SEGURA_CHEGADA + 30);   // a câmera solta a casa de chegada e volta à visão geral
@@ -536,6 +539,7 @@
     const novoPg = pg && JSON.stringify(pg) !== JSON.stringify(antes.pagamento);
     if (novoPg && chave !== pagamentoVisto) {
       pagamentoVisto = chave;
+      som(pg.tipo === 'sorte' ? 'carta' : pg.tipo === 'reves' ? 'reves' : pg.para === EU ? 'moeda' : 'pagar');
       if (pg.tipo === 'aluguel') moeda({ jogador: pg.de }, { jogador: pg.para }, pg.valor, 'aluguel');
       else if (pg.tipo === 'sorte') moeda({ casa: pg.casa }, { jogador: pg.para }, pg.valor, 'sorte');
       else moeda({ jogador: pg.de }, { casa: pg.casa }, pg.valor, pg.tipo);
@@ -547,16 +551,21 @@
         const pagou = antes.players[dono].cash - S.players[dono].cash;
         if (pagou > 0 && antes.players.some((q, k) => k !== dono && q.cash < S.players[k].cash) === false) moeda({ jogador: dono }, { casa: i }, pagou, antes.auction ? 'leilao' : 'compra');
         feitos.push({ j: dono, t: (antes.auction ? 'arrematou ' : 'comprou ') + NOMES[i] });
+        som('compra');
       }
       if ((S.levels[i] || 0) > (antes.levels[i] || 0) && dono !== undefined) {
         moeda({ jogador: dono }, { casa: i }, PROPS[i].cost, 'obra');
         feitos.push({ j: dono, t: 'construiu ' + ESTAGIOS[S.levels[i]] });
+        som('obra');
       }
-      if (S.mortgages[i] && !antes.mortgages[i] && dono !== undefined) feitos.push({ j: dono, t: 'hipotecou ' + NOMES[i] });
+      if (S.mortgages[i] && !antes.mortgages[i] && dono !== undefined) { feitos.push({ j: dono, t: 'hipotecou ' + NOMES[i] }); som('hipoteca'); }
     }
     if (novoPg && pg.tipo === 'aluguel') feitos.push({ j: pg.de, t: 'pagou ' + fmt(pg.valor) + ' de aluguel' });
     else if (novoPg && pg.tipo === 'sorte') feitos.push({ j: pg.para, t: 'ganhou ' + fmt(pg.valor) });
     else if (novoPg) feitos.push({ j: pg.de, t: 'pagou ' + fmt(pg.valor) });
+    // Sua vez começou / faltou dinheiro para você
+    if (S.phase !== 'over' && S.turn === EU && S.players[EU] && !S.players[EU].isBot && (antes.turn !== EU || antes.phase === 'over') && R.quemJoga(S) === EU) som('vez');
+    if (S.divida && S.divida.jogador === EU && !antes.divida) som('alerta');
     // 3) Última jogada de cada um: onde parou e o que fez
     const quem = S.turn, p = S.players[quem];
     if (S.ultimaAcao === 'roll' && S.n !== antes.n) {
@@ -1040,6 +1049,7 @@
     $('revanche').classList.toggle('hidden', !!sala);   // numa sala, quem decide é o anfitrião pelo menu
     fecharGavetas(); fecharFicha();
     box.classList.remove('hidden');
+    som(venceu === EU ? 'vitoria' : 'reves');   // fanfarra só para quem venceu
     $('fimTitulo').focus({ preventScroll: true });
     // Festa curta: troféu, estrelas e confete sobre a tela (sem movimento reduzido)
     const r = box.querySelector('.studio-victory').getBoundingClientRect();
@@ -1592,6 +1602,23 @@
   const VELOCIDADE = 'recife-velocidade';
   $('speed').value = localStorage.getItem(VELOCIDADE) || (matchMedia('(pointer: coarse)').matches ? 'normal' : 'fast');
   $('speed').addEventListener('change', () => localStorage.setItem(VELOCIDADE, $('speed').value));
+  // Som (js/sons.js): botão no menu inicial e opções no Menu da partida, sempre em sintonia
+  function pintarSom() {
+    const S0 = window.Sons; if (!S0) return;
+    const ligado = S0.ligado();
+    $('somMenu').setAttribute('aria-pressed', String(ligado));
+    $('somMenu').textContent = ligado ? '🔊 Som ligado' : '🔇 Som desligado';
+    $('somLigado').checked = ligado;
+    $('somVolume').value = Math.round(S0.volume() * 100);
+    $('somVolume').disabled = !ligado;
+  }
+  if (window.Sons) {
+    $('somMenu').onclick = () => { Sons.ligar(!Sons.ligado()); pintarSom(); som('moeda'); };
+    $('somLigado').addEventListener('change', () => { Sons.ligar($('somLigado').checked); pintarSom(); som('moeda'); });
+    $('somVolume').addEventListener('input', () => Sons.definirVolume($('somVolume').value / 100));
+    $('somVolume').addEventListener('change', () => som('moeda'));   // amostra do volume ao soltar
+    pintarSom();
+  } else { $('somMenu').classList.add('hidden'); document.querySelectorAll('.som-opcao').forEach(e => e.classList.add('hidden')); }
   addEventListener('resize', () => { if (S && !$('game').classList.contains('hidden')) { organizarMesa(); posicionarJanela(); } });
 
   // ---------- Ajustes de teste (Turbo) ----------
