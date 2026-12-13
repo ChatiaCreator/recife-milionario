@@ -17,6 +17,9 @@ import * as THREE from './vendor/three-0.187-r2.min.js';
 // mesmo nas variantes. Sem passar de LARGURA × FUNDO (em casas), para caber na borda de dentro.
 const ALTURA_DO_NIVEL = [0.16, 0.48, 0.7, 0.92, 1.2];   // terreno, casa, sobrado, edifício, complexo
 const LARGURA_PREDIO = 0.8, FUNDO_PREDIO = 0.62;
+// Personagens dos peões, na ordem dos retratos (img/avatars/01..08). PRONTOS = com GLB em models/tokens/personagens/.
+const PERSONAGENS = ['foliao', 'folia', 'empresario', 'gamer', 'cozinheira', 'executivo', 'estudante', 'construtor'];
+const PERSONAGENS_PRONTOS = ['cozinheira'];
 const MODELOS = {
   foliao: { arquivo: 'models/tokens/foliao.glb', altura: 0.56 },          // mascote dos peões (Meshy)
   terreno: { arquivo: 'models/buildings/terreno.glb', nivel: 0 },                   // Terreno comprado
@@ -319,8 +322,28 @@ export async function criar(container, op) {
     const cabeca = new THREE.Mesh(geoCabeca, mat); cabeca.position.y = 0.34; g.add(cabeca);
     return sombra(g);
   }
-  // O mascote é o mesmo para todos (clone compartilha geometria e texturas)
-  const figura = cor => modelos.foliao ? modelos.foliao.clone(true) : figuraProvisoria(cor);
+  // Personagens (Meshy): o peão de cada jogador segue o retrato dele (mesma ordem de img/avatars/).
+  // Só os nomes em PERSONAGENS_PRONTOS têm arquivo; os outros usam o folião. Cada personagem só é
+  // baixado quando um jogador com ele entra na partida.
+  const figura = (cor, j) => {
+    const nome = PERSONAGENS[j], m = nome && modelos['personagem-' + nome];
+    if (m) return m.clone(true);
+    return modelos.foliao ? modelos.foliao.clone(true) : figuraProvisoria(cor);
+  };
+  const pedidosPersonagem = {};
+  function pedirPersonagem(j) {
+    const nome = PERSONAGENS[j];
+    if (!nome || !PERSONAGENS_PRONTOS.includes(nome) || pedidosPersonagem[nome]) return;
+    pedidosPersonagem[nome] = carregador.loadAsync('models/tokens/personagens/' + nome + '.glb').then(gltf => {
+      if (!vivo) return;
+      const obj = gltf.scene, caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
+      const esc = MODELOS.foliao.altura / (tam.y || 1), c = caixa.getCenter(new THREE.Vector3());
+      obj.scale.setScalar(esc); obj.position.set(-c.x * esc, -caixa.min.y * esc, -c.z * esc);
+      obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      modelos['personagem-' + nome] = new THREE.Group().add(obj);
+      peoes.forEach((pe, k) => pe && PERSONAGENS[k] === nome && trocarFigura(pe, k));
+    }).catch(() => { /* sem o arquivo: continua o folião */ });
+  }
 
   const paredes = new THREE.MeshStandardMaterial({ color: 0xfff4dc, roughness: 0.8 });
   const vidro = new THREE.MeshStandardMaterial({ color: 0x8fc8e8, roughness: 0.2, metalness: 0.3 });
@@ -882,9 +905,37 @@ export async function criar(container, op) {
     }
   }
 
+  // Poeira e brilho da obra: nuvem clara que se abre no chão e faíscas douradas que sobem (~0,8 s).
+  // Só quando a construção é nova (não no primeiro desenho) e sem movimento reduzido.
+  const texPoeira = texturaRedonda('#fff4e0', 0.35), texBrilho = texturaRedonda('#ffd76a', 0.2);
+  const efeitos = new Set(), DURACAO_EFEITO = 700;
+  function poeiraDeObra(peca, nivel) {
+    const tam = (peca.userData.fundo || 0.4), base = peca.position;
+    const n = 7 + nivel * 2;
+    for (let k = 0; k < n; k++) {
+      const brilho = k % 3 === 2, a = k / n * Math.PI * 2 + Math.random() * 0.4;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: brilho ? texBrilho : texPoeira, transparent: true, depthWrite: false, opacity: 0 }));
+      sp.position.set(base.x, 0.05, base.z); sp.renderOrder = 4;
+      sp.userData = { brilho, nasce: performance.now() + k * 8, dx: Math.cos(a) * (0.25 + tam * 0.6), dz: Math.sin(a) * (0.25 + tam * 0.6),
+        sobe: brilho ? 0.45 + 0.15 * nivel + Math.random() * 0.2 : 0.08 + Math.random() * 0.06, tam: brilho ? 0.07 : 0.18 + Math.random() * 0.08, x0: base.x, z0: base.z };
+      cena.add(sp); efeitos.add(sp);
+    }
+  }
+  function animarEfeitos(agora) {
+    for (const sp of efeitos) {
+      const u = sp.userData, t = (agora - u.nasce) / DURACAO_EFEITO;
+      if (t < 0) continue;
+      if (t >= 1) { cena.remove(sp); sp.material.dispose(); efeitos.delete(sp); continue; }
+      const sai = 1 - Math.pow(1 - t, 3);
+      sp.position.set(u.x0 + u.dx * sai, 0.05 + u.sobe * sai, u.z0 + u.dz * sai);
+      sp.scale.setScalar(u.tam * (u.brilho ? 1 - 0.5 * t : 0.6 + 1.2 * sai));
+      sp.material.opacity = (u.brilho ? 1 : 0.75) * Math.min(1, t * 6) * (1 - t);
+    }
+  }
   function trocarFigura(pe, j) {
     if (pe.fig) pe.g.remove(pe.fig);
-    pe.fig = figura(pe.cor); pe.fig.position.y = A_BASE; pe.g.add(pe.fig);
+    pe.fig = figura(pe.cor, j); pe.fig.position.y = A_BASE; pe.g.add(pe.fig);
+    pe.fig.userData.personagem = modelos['personagem-' + PERSONAGENS[j]] ? PERSONAGENS[j] : 'foliao';
   }
   function criarPeao(cor, j) {
     const g = new THREE.Group();
@@ -892,7 +943,7 @@ export async function criar(container, op) {
     const friso = new THREE.Mesh(geoFriso, matFriso); friso.rotation.x = Math.PI / 2; friso.position.y = A_BASE - 0.012;
     g.add(base, friso);
     const pe = { g, cor, fig: null, sombra: sombraContato(0.5), de: new THREE.Vector3(), para: new THREE.Vector3(), t0: 0, dur: 1, salto: 0, yaw: 0, parado: 0 };
-    trocarFigura(pe, j);
+    trocarFigura(pe, j); pedirPersonagem(j);
     cena.add(g, pe.sombra);
     return pe;
   }
@@ -981,7 +1032,7 @@ export async function criar(container, op) {
       if (!peca) continue;
       posicionarPredio(i, peca);
       cena.add(peca);
-      if (cresce && !movimentoReduzido) { peca.userData.nasce = performance.now(); obrasSubindo.add(peca); crescer(peca, 0.02); }
+      if (cresce && !movimentoReduzido) { peca.userData.nasce = performance.now(); obrasSubindo.add(peca); crescer(peca, 0.02); poeiraDeObra(peca, nivel); }
     }
     primeiroDesenho = false;
 
@@ -1266,7 +1317,7 @@ export async function criar(container, op) {
     if (chave !== selosEm) { selosEm = chave; orientarSelos(); }
     animarPeoes(agora, dt);
     animarDados(agora);
-    animarObras(agora);
+    animarObras(agora); animarEfeitos(agora);
     if (aguaNormal && Q.aguaAnimada && !movimentoReduzido) aguaNormal.offset.x = (aguaNormal.offset.x + dt * 0.03) % 1;   // correnteza leve do rio
     renderer.render(cena, camera);
     medirResolucao(agora);
@@ -1300,6 +1351,8 @@ export async function criar(container, op) {
     // Para os testes: ponto do tabuleiro (x, y, z) em pixels da área 3D
     naTela: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     marcas: () => [...aneis.values()].map(a => a.userData.marca),
+    personagens: () => peoes.map(pe => pe && pe.fig ? pe.fig.userData.personagem : null),
+    efeitosObra: () => efeitos.size,
     obrasSubindo: () => [...obrasSubindo].map(p => +((p.children.find(o => !o.userData.lote && !o.userData.selo) || { scale: { y: 1 } }).scale.y.toFixed(3))),
     // Para os testes: cenário de teste (maquetes carregadas, faltando e texturas prontas)
     cenario: () => {

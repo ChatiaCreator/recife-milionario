@@ -4,7 +4,7 @@ Os modelos ficam em pastas por tipo. Cada arquivo que existir substitui a peça 
 
 | Pasta | Conteúdo |
 |---|---|
-| `tokens/` | Mascote dos peões |
+| `tokens/` | Mascote dos peões (`foliao.glb`) e personagens por jogador (`personagens/<nome>.glb`) |
 | `buildings/` | Construções por nível: `casa.glb` (1), `sobrado.glb` (2), `edificio.glb` (3), `complexo.glb` (4) |
 | `landmarks/`, `vegetation/`, `transport/`, `props/`, `characters/` | Próximos lotes |
 
@@ -13,6 +13,7 @@ Os modelos ficam em pastas por tipo. Cada arquivo que existir substitui a peça 
 | Arquivo | Origem | Triângulos | Textura | Tamanho | Créditos | Tarefa Meshy |
 |---|---|---|---|---|---|---|
 | `tokens/foliao.glb` | Meshy text-to-3D (`latest`, remesh 6.000 triângulos) | 6.000 | 1024×1024 JPEG (cor base) | 406 KB | 30 | `01a258b1-411f-734d-8615-5fe52bbbdbac` |
+| `tokens/personagens/cozinheira.glb` | Meshy text-to-3D prévia (remesh 6.000) + pintura PBR 2k | 6.260 | 1024×1024 JPEG (só cor base; metal 0, aspereza 0,6 fixos) | 573 KB | 30 (20 + 10) | prévia `01a26cb5-4ed3-754e-b7a1-6e2aaa6f87b1`, pintura `01a26cb6-1c29-7238-8e7a-e13254478017` |
 
 Otimização aplicada com `@gltf-transform/cli` 4: `center --pivot below` (base no chão, origem no centro), `resize 1024`, `jpeg 86`, `prune`, `weld`. Validado sem erros nem avisos (`gltf-transform validate`).
 
@@ -66,3 +67,15 @@ Onze maquetes geométricas do GPT (trimesh, materiais PBR sólidos, sem texturas
 | `poste.glb` | 968 | 20 | 3 cópias |
 | `banco.glb` | 284 | 9 | 2 cópias |
 | `vaso.glb` | 1.904 | 36 | 3 cópias |
+
+## Personagens dos peões (Meshy)
+
+Cada jogador tem o personagem do seu retrato (ordem de `img/avatars/`): 1 folião, 2 foliã, 3 empresário, 4 gamer, 5 cozinheira, 6 executivo, 7 estudante, 8 construtor. Arquivo em `tokens/personagens/<nome>.glb`, ligado em `PERSONAGENS_PRONTOS` (`js/tabuleiro3d.js`); quem ainda não tem arquivo usa o folião. Cada personagem só é baixado quando um jogador com ele entra na partida. A base do peão continua na cor do jogador.
+
+Receita (a mesma da cozinheira, prompt em `studio/personagens/cozinheira.txt`): text-to-3D prévia com remesh de 6.000 triângulos e `origin_at: bottom`; pintura com `texture_prompt` das cores do retrato, 2k; depois `center --pivot below`, `resize 1024`, `jpeg 86`, `prune`, `weld`, e as texturas de metal/aspereza e normal retiradas (metal ≈ 0 e aspereza quase constante; peão pequeno não mostra o relevo). Cerca de 30 créditos por personagem.
+
+| Personagem | Estado |
+|---|---|
+| cozinheira | pronto (teste, v0.9.10) |
+| foliã, empresário, gamer, executivo, estudante, construtor | aguardando aprovação da cozinheira |
+| folião | usa `tokens/foliao.glb` |

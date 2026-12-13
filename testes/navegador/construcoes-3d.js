@@ -1,5 +1,6 @@
 // Construções 3D (Lote 02): nomes e peões continuam visíveis, níveis distinguíveis e variantes no lugar certo.
-// Também confere as construções PC V2 (?prediospremium, 1920x1080) com as mesmas regras.
+// Também confere as construções PC V2 (padrão no computador desde a v0.9.10; ?prediosoriginais volta às de antes)
+// e o personagem de cada peão (cozinheira = 5º jogador; os outros, folião).
 // Precisa do Playwright e de um servidor local:
 //   python3 -m http.server 8765   e depois   node testes/navegador/construcoes-3d.js [url]
 const { chromium, devices } = require('playwright');
@@ -23,7 +24,7 @@ async function foto(page) { return (await page.locator('#board3d').screenshot())
 
 (async () => {
   const browser = await chromium.launch({ args: ARGS });
-  for (const [rotulo, aparelho, extra] of [['celular 390 px', devices['iPhone 13'], ''], ['computador', { viewport: { width: 1280, height: 860 } }, ''], ['computador 1920x1080 com prédios PC V2', { viewport: { width: 1920, height: 1080 } }, '?prediospremium']]) {
+  for (const [rotulo, aparelho, extra] of [['celular 390 px', devices['iPhone 13'], ''], ['computador com ?prediosoriginais', { viewport: { width: 1280, height: 860 } }, '?prediosoriginais'], ['computador 1920x1080 com prédios PC V2 (padrão)', { viewport: { width: 1920, height: 1080 } }, '']]) {
     console.log(rotulo + ', 8 jogadores, 3D');
     const ctx = await browser.newContext(aparelho);
     await ctx.addInitScript(() => localStorage.setItem('recife-visao', '3d'));
@@ -35,8 +36,8 @@ async function foto(page) { return (await page.locator('#board3d').screenshot())
     await page.waitForFunction(() => ['foliao', 'terreno', 'casa', 'casa-colonial', 'sobrado', 'edificio', 'centro-comercial', 'complexo', 'hotel']
       .every(n => window.__jogo.vista3d().modelosCarregados().includes(n)), null, { timeout: 90000 });
     ok(true, 'os 8 modelos de construção carregaram');
-    if (extra) {
-      // Construções PC V2 (?prediospremium): as 7 peças com nível vêm de models/buildings/premium/ (o terreno continua o de sempre)
+    if (/PC V2/.test(rotulo)) {
+      // Construções PC V2 (padrão no Premium do computador): as 7 peças com nível vêm de models/buildings/premium/ (o terreno continua o de sempre)
       const pp = await page.evaluate(() => window.__jogo.vista3d().prediosPremium());
       const v2 = ['casa', 'casa-colonial', 'centro-comercial', 'sobrado', 'edificio', 'hotel', 'complexo'];
       ok(pp.ligado && v2.every(n => pp.origem[n] === 'premium') && pp.origem.terreno === 'original', 'prédios PC V2 carregados de models/buildings/premium/ ' + JSON.stringify(pp.origem));
@@ -45,8 +46,12 @@ async function foto(page) { return (await page.locator('#board3d').screenshot())
       ok(!malMat.length && !pp.corrigidos.length, 'prédios PC V2 com material fosco nomeado e cor linear, sem conversão dupla ' + (malMat.length ? JSON.stringify(malMat.map(n => [n, pp.materiais[n]])) : '') + (pp.corrigidos.length ? ' convertidos: ' + pp.corrigidos : ''));
     } else {
       const pp = await page.evaluate(() => window.__jogo.vista3d().prediosPremium());
-      ok(!pp.ligado && Object.values(pp.origem).every(o => o === 'original'), 'sem ?prediospremium, as construções de sempre');
+      ok(!pp.ligado && Object.values(pp.origem).every(o => o === 'original'), rotulo + ': construções de sempre (celular ou ?prediosoriginais)');
     }
+    // Personagens: o 5º jogador (cozinheira) tem o seu; os outros continuam com o folião
+    await page.waitForFunction(() => window.__jogo.vista3d().personagens()[4] === 'cozinheira', null, { timeout: 60000 }).catch(() => {});
+    const pers = await page.evaluate(() => window.__jogo.vista3d().personagens());
+    ok(pers.length === 8 && pers[4] === 'cozinheira' && pers.every((p, j) => j === 4 || p === 'foliao'), 'peões: cozinheira no 5º jogador, folião nos outros ' + JSON.stringify(pers));
     // Espera a vez da Ana (os robôs ficam parados)
     await page.waitForFunction(() => { const s = window.__jogo.estado(); return s.turn === 0 && s.phase === 'roll' && !document.getElementById('roll').disabled; }, null, { timeout: 60000 });
 
