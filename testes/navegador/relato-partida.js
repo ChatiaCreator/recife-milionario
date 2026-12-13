@@ -36,7 +36,15 @@ const nomes = page => page.evaluate(() => [...document.querySelectorAll('#board 
 
   console.log('Tela inicial no computador (1920x1080)');
   {
-    const { ctx, page } = await abrir(browser, { viewport: { width: 1920, height: 1080 } });
+    // Sem parâmetro, o menu fica só com a imagem (v0.9.15); ?vitrine liga o tabuleiro em balanço
+    {
+      const s = await abrir(browser, { viewport: { width: 1920, height: 1080 } });
+      await s.page.waitForTimeout(2500);
+      const v0 = await s.page.evaluate(() => ({ escondida: document.getElementById('vitrine').classList.contains('hidden'), canvas: !!document.querySelector('#vitrine canvas') }));
+      ok(v0.escondida && !v0.canvas, 'sem ?vitrine, nenhum tabuleiro no menu principal');
+      await s.ctx.close();
+    }
+    const { ctx, page } = await abrir(browser, { viewport: { width: 1920, height: 1080 } }, '?vitrine');
     await page.waitForFunction(() => document.querySelector('#vitrine canvas'), null, { timeout: 60000 });
     await page.waitForTimeout(1500);
     const v = await page.evaluate(() => {
@@ -44,7 +52,7 @@ const nomes = page => page.evaluate(() => [...document.querySelectorAll('#board 
       return { visivel: !document.getElementById('vitrine').classList.contains('hidden'), largura: c.width, sobreMenu: c.left < m.right - 1, clique: getComputedStyle(document.getElementById('vitrine')).pointerEvents,
         modo: document.getElementById('mode').value, velocidade: document.getElementById('speed').value, versao: document.querySelector('#menu .menu p').textContent };
     });
-    ok(v.visivel && v.largura > 800, 'tabuleiro 3D na tela inicial (' + Math.round(v.largura) + ' px de largura)');
+    ok(v.visivel && v.largura > 800, 'com ?vitrine, tabuleiro 3D na tela inicial (' + Math.round(v.largura) + ' px de largura)');
     ok(!v.sobreMenu && v.clique === 'none', 'a vitrine fica ao lado do menu e não recebe clique');
     ok(v.modo === 'turbo', 'Turbo Recife é o modo padrão');
     ok(v.velocidade === 'fast', 'bots rápidos por padrão no computador');
