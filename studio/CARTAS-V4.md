@@ -1,0 +1,2 @@
+# V4 cartas — etapa 13
+Três selos SVG próprios, sem texto ou valores fixos. As 20 cartas estratégicas e os eventos continuam com texto e efeitos do motor. CSS em estilo.css. Nenhum JS alterado. Testar sorte, revés, mão vazia/cheia, texto longo, classic e mobile. Sem mudança de cache neste PR: coordenar incremento com Claude. As seis propriedades antigas serão tratadas separadamente, a partir dos WebP originais. Não mesclar antes da validação visual.
