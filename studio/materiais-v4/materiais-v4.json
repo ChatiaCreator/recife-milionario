@@ -1,0 +1,68 @@
+{
+  "base": "f4ade36aac6ae1bf4a441b24f826457fc93ab7c9",
+  "source": "js/tabuleiro3d.js",
+  "flag": "?materiaisv4",
+  "changes": [
+    {
+      "before": "const quente = PREMIUM && AJ.luz === 'quente';",
+      "after": "const acetinado = !leve && qualidade === 'premium' && new URLSearchParams(location.search).has('materiaisv4');\n  const quente = PREMIUM && AJ.luz === 'quente';"
+    },
+    {
+      "before": "cena.add(quente ? new THREE.HemisphereLight",
+      "after": "cena.add(acetinado ? new THREE.HemisphereLight(0xe8edf1, 0x667078, 1.25) : quente ? new THREE.HemisphereLight"
+    },
+    {
+      "before": "new THREE.DirectionalLight(quente ? 0xfff1dc : 0xffffff, quente ? 2.4 : 2.2)",
+      "after": "new THREE.DirectionalLight(acetinado ? 0xffefd9 : quente ? 0xfff1dc : 0xffffff, acetinado ? 1.65 : quente ? 2.4 : 2.2)"
+    },
+    {
+      "before": "color: 0x9b6525, roughness: 0.7",
+      "after": "color: acetinado ? 0x594333 : 0x9b6525, roughness: acetinado ? 0.82 : 0.7, metalness: 0"
+    },
+    {
+      "before": "color: 0xc99a45, roughness: 0.8",
+      "after": "color: acetinado ? 0xa68a58 : 0xc99a45, roughness: 0.8"
+    },
+    {
+      "before": "ctx.fillStyle = '#c99a45'; ctx.fillRect",
+      "after": "ctx.fillStyle = acetinado ? '#a68a58' : '#c99a45'; ctx.fillRect"
+    },
+    {
+      "before": "color: 0xf4c24a, metalness: 0.8, roughness: 0.3",
+      "after": "color: acetinado ? 0xbfa064 : 0xf4c24a, metalness: acetinado ? 0.25 : 0.8, roughness: acetinado ? 0.75 : 0.3"
+    },
+    {
+      "before": "color: cor, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12",
+      "after": "color: cor, roughness: acetinado ? 0.78 : 0.28, clearcoat: acetinado ? 0.08 : 1, clearcoatRoughness: acetinado ? 0.7 : 0.12"
+    },
+    {
+      "before": "texturaRedonda('#ffcf40', 0.35)",
+      "after": "texturaRedonda(acetinado ? '#bfa064' : '#ffcf40', acetinado ? 0.20 : 0.35)"
+    },
+    {
+      "before": "color: cor, roughness: 0.35, metalness: 0.1",
+      "after": "color: cor, roughness: acetinado ? 0.78 : 0.35, metalness: acetinado ? 0 : 0.1"
+    },
+    {
+      "before": "color: 0x8fc8e8, roughness: 0.2, metalness: 0.3",
+      "after": "color: acetinado ? 0x88a6b3 : 0x8fc8e8, roughness: acetinado ? 0.6 : 0.2, metalness: acetinado ? 0 : 0.3"
+    },
+    {
+      "before": "g.fillStyle = '#fbf4e2';",
+      "after": "g.fillStyle = acetinado ? '#eee6d6' : '#fbf4e2';"
+    },
+    {
+      "before": "map: t, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.18",
+      "after": "map: t, roughness: acetinado ? 0.8 : 0.32, clearcoat: acetinado ? 0.05 : 0.8, clearcoatRoughness: acetinado ? 0.75 : 0.18"
+    },
+    {
+      "before": "const mad = material('madeira', { color: 0xe0b07a });",
+      "after": "const mad = material('madeira', { color: acetinado ? 0x92785e : 0xe0b07a, ...(acetinado ? { roughness: 0.85 } : {}) });"
+    },
+    {
+      "before": "roughness: 0.7, metalness: 0, color: 0xe0b07a, normalScale",
+      "after": "roughness: acetinado ? 0.85 : 0.7, metalness: 0, color: acetinado ? 0x92785e : 0xe0b07a, normalScale"
+    }
+  ],
+  "status": "proposal; not applied to runtime"
+}
