@@ -435,3 +435,57 @@ html body #game #resumoCasa .studio-card,html body #game .cartas-mao .carta-mao 
  html body #menu .menu .personagem-opcao img{max-width:42px}
 }
 @media(prefers-reduced-motion:reduce){html body :is(#menu,#lobby,#game,#fimDeJogo) button{transition:none}}
+
+/* V4 — experience components, stacked on approved V4 design system.
+   All existing DOM controls, game state and player colors remain intact. */
+html body #game.mapa-jogo #portfolio{padding:12px;background:var(--v4-raised);border-radius:9px;margin-bottom:14px}
+html body #game.mapa-jogo #portfolio select{width:100%;min-height:44px}
+html body #game.mapa-jogo #manage>b{display:block;font-size:19px;color:#E3C58B;margin:12px 0}
+html body #game.mapa-jogo #manage .acao-gestao{border:1px solid var(--v4-line);padding:12px;margin:9px 0}
+html body #game.mapa-jogo #manage .acao-gestao button{width:100%;min-height:44px;margin:0 0 8px}
+html body #game.mapa-jogo #manage .dica-motivo{border-left:2px solid var(--v4-gold);padding-left:8px;margin-top:6px}
+html body #game.mapa-jogo #trade{display:grid;gap:12px}
+html body #game.mapa-jogo #trade>div{display:grid;gap:8px;padding:14px;background:var(--v4-raised);border:1px solid var(--v4-line);border-radius:9px}
+html body #game.mapa-jogo #trade :is(select,input,button){width:100%;min-width:0;min-height:44px;margin:0}
+html body #game.mapa-jogo #trade small{color:var(--v4-muted);font-size:12px;font-weight:650}
+html body #game.mapa-jogo #trade>div>button:not(:disabled){background:var(--v4-gold);color:var(--v4-bg);border-color:#CDB682}
+html body #game.mapa-jogo #detail{display:grid;gap:8px;font-size:14px;line-height:1.45}
+html body #game.mapa-jogo .ficha-casa #detail{background:var(--v4-panel);color:var(--v4-paper);border:0;padding:9px}
+html body #game.mapa-jogo .ficha-casa #detail>b{font-size:23px;color:#E3C58B;margin:2px 0}
+html body #game.mapa-jogo .ficha-casa #detail>div{background:var(--v4-raised);padding:9px 10px;border-radius:6px;border:1px solid var(--v4-line)}
+html body #game.mapa-jogo #detail .property-art{width:100%;max-height:180px;object-fit:cover;border:1px solid var(--v4-line);border-radius:8px;margin:0}
+html body #game.mapa-jogo .decisao-info{line-height:1.5;overflow-wrap:anywhere}
+html body #game.mapa-jogo .decisao-botoes{gap:8px}
+html body #game.mapa-jogo .decisao-botoes button{min-height:44px}
+html body #game.mapa-jogo #buy:not(:disabled){background:var(--v4-gold);color:var(--v4-bg);border-color:#CDB682}
+html body #game.mapa-jogo #strategy{display:grid;gap:12px}
+html body #game.mapa-jogo #strategy>select{width:100%;min-height:44px}
+html body #game.mapa-jogo #strategy>small{font-size:12px;color:var(--v4-muted);line-height:1.45}
+html body #game.mapa-jogo #log p{border-bottom:1px solid var(--v4-line);padding:10px 4px;color:var(--v4-paper)}
+html body #game.mapa-jogo #log p:last-child{border-bottom:0}
+html body #lobby #lobbyJogadores{display:grid;gap:6px;padding:10px}
+html body #lobby .lobby-jogador{margin:0;min-width:0;overflow-wrap:anywhere}
+html body #lobby .codigo-sala{padding:12px;background:var(--v4-raised);border-radius:8px;border:1px solid var(--v4-line)}
+html body #lobby .botao-link{background:var(--v4-green);border:1px solid #6B9A84;box-shadow:none;text-shadow:none;border-radius:8px}
+html body #fimDeJogo .studio-trophy{filter:none}
+html body #fimDeJogo #fimTitulo{color:#E3C58B;text-shadow:none}
+html body #fimDeJogo #fimResumo{color:var(--v4-paper)}
+html body #fimDeJogo #fimRanking li{background:var(--v4-raised);box-shadow:none;border-radius:6px;padding:10px 12px}
+html body #fimDeJogo #fimRanking li[data-vencedor="true"]{background:#384137;border-color:var(--v4-gold);color:var(--v4-paper)}
+html body #game.mapa-jogo #efeitos .studio-effect-icon{filter:none}
+html body #game.mapa-jogo #efeitos .efeito-voando{opacity:.85}
+@media(min-width:1024px) and (min-height:550px){
+ html body #game.mapa-jogo .gaveta{width:min(420px,95%)}
+ html body #game.mapa-jogo .ficha-casa{width:min(365px,42%)}
+ html body #game.mapa-jogo .janela-contextual{width:min(365px,42%)}
+ html body #fimDeJogo .studio-victory{width:min(650px,94vw)}
+}
+@media(prefers-reduced-motion:reduce){html body #game #efeitos .efeito-voando{display:none!important}}
+/* Optional menu navigation module: only changes display after successful initialization.
+   Existing hidden class and game events retain precedence. */
+html[data-v4-menu="ready"] #menu .v4-hidden{display:none!important}
+html[data-v4-menu="ready"] #menu .v4-nav{display:grid;gap:9px;margin:16px 0}
+html[data-v4-menu="ready"] #menu .v4-nav button{display:flex;align-items:center;justify-content:center;margin:0;min-height:48px}
+html[data-v4-menu="ready"] #menu .v4-back{margin:12px 0 0;width:100%}
+html[data-v4-menu="ready"] #menu .v4-screen-title{font-size:18px;color:#E3C58B;margin:14px 0 8px}
+html[data-v4-menu="ready"] #menu .v4-help{font-size:14px;text-align:left;line-height:1.55;color:var(--v4-paper)}
