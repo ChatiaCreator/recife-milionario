@@ -116,9 +116,12 @@ export async function criar(container, op) {
   }
   // Câmera da visão geral: ângulo a partir da vertical (hoje ~33° no computador e ~22° no celular)
   if (PREMIUM && AJ.camera) camera.position.set(0, 12.2, 0.45 + 12.2 * Math.tan(AJ.camera * Math.PI / 180));
+  // Materiais V4 acetinados (GPT, experimental): ?materiaisv4, só no Premium do computador. Moldura nogueira, friso bronze
+  // fosco, peões e dados com pouco verniz, luz difusa. Sem o parâmetro (ou no celular), tudo como antes.
+  const acetinado = !!op.materiaisV4 && !leve && qualidade === 'premium';
   const quente = PREMIUM && AJ.luz === 'quente';
-  cena.add(quente ? new THREE.HemisphereLight(0xd9efff, 0x526775, 1.15) : new THREE.HemisphereLight(0xfff6e0, 0x284860, 1.6));
-  const sol = new THREE.DirectionalLight(quente ? 0xfff1dc : 0xffffff, quente ? 2.4 : 2.2);
+  cena.add(acetinado ? new THREE.HemisphereLight(0xe8edf1, 0x667078, 1.25) : quente ? new THREE.HemisphereLight(0xd9efff, 0x526775, 1.15) : new THREE.HemisphereLight(0xfff6e0, 0x284860, 1.6));
+  const sol = new THREE.DirectionalLight(acetinado ? 0xffefd9 : quente ? 0xfff1dc : 0xffffff, acetinado ? 1.65 : quente ? 2.4 : 2.2);
   sol.position.set(-6, 14, 8); sol.castShadow = true;
   sol.shadow.mapSize.set(Q.mapaSombra || 1024, Q.mapaSombra || 1024);
   Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
@@ -134,9 +137,9 @@ export async function criar(container, op) {
   // Nítido no celular: as casas ficam em 4 faixas com textura própria (cerca de 360 px por casa,
   // o dobro de antes) e a ilustração do centro tem a sua, sem ser reduzida junto com as casas.
   const maxAniso = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy());
-  const madeira = new THREE.MeshStandardMaterial({ color: 0x9b6525, roughness: 0.7 });
+  const madeira = new THREE.MeshStandardMaterial({ color: acetinado ? 0x594333 : 0x9b6525, roughness: acetinado ? 0.82 : 0.7, metalness: 0 });
   const tampo = new THREE.Mesh(new THREE.BoxGeometry(LADO, 0.3, LADO),
-    [madeira, madeira, new THREE.MeshStandardMaterial({ color: 0xc99a45, roughness: 0.8 }), madeira, madeira, madeira]);
+    [madeira, madeira, new THREE.MeshStandardMaterial({ color: acetinado ? 0xa68a58 : 0xc99a45, roughness: 0.8 }), madeira, madeira, madeira]);
   tampo.position.y = -0.15; tampo.receiveShadow = true;
   cena.add(tampo);
 
@@ -215,7 +218,7 @@ export async function criar(container, op) {
     for (const f of faixas) {
       ctx = f.ctx;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = '#c99a45'; ctx.fillRect(0, 0, f.tela.width, f.tela.height);
+      ctx.fillStyle = acetinado ? '#a68a58' : '#c99a45'; ctx.fillRect(0, 0, f.tela.width, f.tela.height);
       const k = f.ppu / PPU;   // desenha na escala de referência, ampliado para esta faixa
       ctx.setTransform(k, 0, 0, k, -(f.x0 + B) * f.ppu, -(f.z0 + B) * f.ppu);
       pintarCasas(info, i => { const c = centroCasa(i); return c.x > f.x0 && c.x < f.x0 + f.tela.width / f.ppu && c.z > f.z0 && c.z < f.z0 + f.tela.height / f.ppu; });
@@ -323,10 +326,10 @@ export async function criar(container, op) {
   const R_BASE = 0.19, A_BASE = 0.07;
   const geoBase = new THREE.LatheGeometry([[0, 0], [0.165, 0], [0.183, 0.006], [0.19, 0.02], [0.19, 0.046], [0.184, 0.06], [0.17, 0.068], [0.15, A_BASE], [0, A_BASE]].map(([x, y]) => new THREE.Vector2(x, y)), 40);
   const geoFriso = new THREE.TorusGeometry(0.188, 0.008, 8, 48); // friso dourado na borda
-  const matFriso = new THREE.MeshStandardMaterial({ color: 0xf4c24a, metalness: 0.8, roughness: 0.3 });
+  const matFriso = new THREE.MeshStandardMaterial({ color: acetinado ? 0xbfa064 : 0xf4c24a, metalness: acetinado ? 0.25 : 0.8, roughness: acetinado ? 0.75 : 0.3 });
   const matBases = {};
-  const matBase = cor => matBases[cor] || (matBases[cor] = new THREE.MeshPhysicalMaterial({ color: cor, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12 }));
-  const matBrilho = new THREE.MeshBasicMaterial({ map: texturaRedonda('#ffcf40', 0.35), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const matBase = cor => matBases[cor] || (matBases[cor] = new THREE.MeshPhysicalMaterial({ color: cor, roughness: acetinado ? 0.78 : 0.28, clearcoat: acetinado ? 0.08 : 1, clearcoatRoughness: acetinado ? 0.7 : 0.12 }));
+  const matBrilho = new THREE.MeshBasicMaterial({ map: texturaRedonda(acetinado ? '#bfa064' : '#ffcf40', acetinado ? 0.20 : 0.35), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const brilho = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.78), matBrilho);
   brilho.rotation.x = -Math.PI / 2; brilho.position.y = 0.004; brilho.visible = false;
 
@@ -334,7 +337,7 @@ export async function criar(container, op) {
   const perfilProvisorio = [[0, 0], [0.12, 0], [0.11, 0.04], [0.06, 0.2], [0.09, 0.23], [0.09, 0.25], [0.045, 0.27], [0, 0.27]].map(([x, y]) => new THREE.Vector2(x, y));
   const geoCorpo = new THREE.LatheGeometry(perfilProvisorio, 24), geoCabeca = new THREE.SphereGeometry(0.085, 20, 14);
   function figuraProvisoria(cor) {
-    const mat = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.35, metalness: 0.1 });
+    const mat = new THREE.MeshStandardMaterial({ color: cor, roughness: acetinado ? 0.78 : 0.35, metalness: acetinado ? 0 : 0.1 });
     const g = new THREE.Group();
     g.add(new THREE.Mesh(geoCorpo, mat));
     const cabeca = new THREE.Mesh(geoCabeca, mat); cabeca.position.y = 0.34; g.add(cabeca);
@@ -363,7 +366,7 @@ export async function criar(container, op) {
   }
 
   const paredes = new THREE.MeshStandardMaterial({ color: 0xfff4dc, roughness: 0.8 });
-  const vidro = new THREE.MeshStandardMaterial({ color: 0x8fc8e8, roughness: 0.2, metalness: 0.3 });
+  const vidro = new THREE.MeshStandardMaterial({ color: acetinado ? 0x88a6b3 : 0x8fc8e8, roughness: acetinado ? 0.6 : 0.2, metalness: acetinado ? 0 : 0.3 });
   function casinha(cor, l = 0.2) {
     const g = new THREE.Group();
     const corpo = new THREE.Mesh(new THREE.BoxGeometry(l, l * 0.8, l), paredes); corpo.position.y = l * 0.4; g.add(corpo);
@@ -703,7 +706,7 @@ export async function criar(container, op) {
     const LOGO = { x0: 0.45, x1: 3.6, z0: 2.2, z1: 4.3 };
     placaLogo(grupo, (LOGO.x0 + LOGO.x1) / 2, (LOGO.z0 + LOGO.z1) / 2, LOGO.x1 - LOGO.x0, LOGO.z1 - LOGO.z0, 0.009, true);
     // Moldura do tabuleiro com a madeira do estúdio
-    const mad = material('madeira', { color: 0xe0b07a });
+    const mad = material('madeira', { color: acetinado ? 0x92785e : 0xe0b07a, ...(acetinado ? { roughness: 0.85 } : {}) });
     tampo.material = [mad, mad, tampo.material[2], mad, mad, mad];
   }
 
@@ -758,7 +761,7 @@ export async function criar(container, op) {
     // Moldura de madeira acetinada; as casas (nomes e preços) não passam pelo ajuste de tom
     const tl = new THREE.TextureLoader();
     const tx = (n, cor) => { const t = tl.load('img/textures/madeira-' + n + '.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = cor ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = maxAniso; return t; };
-    const mad = new THREE.MeshStandardMaterial({ map: tx('basecolor', true), normalMap: tx('normal'), roughnessMap: tx('roughness'), roughness: 0.7, metalness: 0, color: 0xe0b07a, normalScale: new THREE.Vector2(0.35, 0.35) });
+    const mad = new THREE.MeshStandardMaterial({ map: tx('basecolor', true), normalMap: tx('normal'), roughnessMap: tx('roughness'), roughness: acetinado ? 0.85 : 0.7, metalness: 0, color: acetinado ? 0x92785e : 0xe0b07a, normalScale: new THREE.Vector2(0.35, 0.35) });
     tampo.material = [mad, mad, tampo.material[2], mad, mad, mad];
     if (renderer.toneMapping !== THREE.NoToneMapping) for (const fx of faixas) fx.malha.material.toneMapped = false;
   }
@@ -799,7 +802,7 @@ export async function criar(container, op) {
   const matFaces = FACES.map(n => {
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const g = c.getContext('2d');
-    g.fillStyle = '#fbf4e2'; g.fillRect(0, 0, 256, 256);              // marfim
+    g.fillStyle = acetinado ? '#eee6d6' : '#fbf4e2'; g.fillRect(0, 0, 256, 256);              // marfim
     for (const [x, y] of PONTOS[n]) {
       const cx = 64 + x * 64, cy = 64 + y * 64, r = n === 1 ? 30 : 22;
       g.fillStyle = '#e6dcc4'; g.beginPath(); g.arc(cx, cy + 2, r + 3, 0, 7); g.fill();   // borda rebaixada
@@ -808,7 +811,7 @@ export async function criar(container, op) {
       g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
     }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    return new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.18 });
+    return new THREE.MeshPhysicalMaterial({ map: t, roughness: acetinado ? 0.8 : 0.32, clearcoat: acetinado ? 0.05 : 0.8, clearcoatRoughness: acetinado ? 0.75 : 0.18 });
   });
   const geoDado = new THREE.RoundedBoxGeometry(LADO_DADO, LADO_DADO, LADO_DADO, 5, 0.1);
   // À direita do centro: a ilustração da cidade já tem dois dados desenhados à esquerda
@@ -1349,6 +1352,7 @@ export async function criar(container, op) {
     lancar,
     facesParaCima,
     modelosCarregados: () => Object.keys(modelos),
+    materiaisV4: () => acetinado,
     // Fundo do tabuleiro (?texturav4): arquivo, tamanho da imagem, tempo de carga e filtros da textura do miolo
     fundo: () => { const t = centro.tex; return { ...fundoInfo, aniso: t.anisotropy, anisoGpu: renderer.capabilities.getMaxAnisotropy(), mipmaps: t.generateMipmaps,
       trilinear: t.minFilter === THREE.LinearMipmapLinearFilter && t.magFilter === THREE.LinearFilter, srgb: t.colorSpace === THREE.SRGBColorSpace }; },

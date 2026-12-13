@@ -98,6 +98,7 @@
   const TEXTURA_V4 = ['acetinado', 'suave'].includes(BUSCA.get('texturav4')) ? BUSCA.get('texturav4') : BUSCA.has('texturapremium') ? 'acetinado' : null;
   const TEXTURA_PREMIUM = TEXTURA_V4 ? 'img/cidade-v4-' + TEXTURA_V4 + '.webp' : null;
   const FUNDO_TABULEIRO = TEXTURA_PREMIUM ? 'url(' + TEXTURA_PREMIUM + '),url(img/cidade.webp)' : 'url(img/cidade.webp)';
+  const MATERIAIS_V4 = BUSCA.has('materiaisv4');   // materiais 3D acetinados V4 (GPT, experimental; só Premium do computador)
   const FUNDO_MENU = (TEXTURA_V4 ? 'url(img/menu-v4-' + TEXTURA_V4 + '.webp),' : '') + 'url(img/menu-por-do-sol.webp)';
   const AJUSTE_PREMIUM = MAPA_PREMIUM ? { luz: BUSCA.get('luz') || undefined, tom: BUSCA.get('tom') || undefined, exposicao: numero('exposicao'), camera: numero('camera') } : {};
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
@@ -144,7 +145,7 @@
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],
         aoTocarCasa: i => abrirFicha(i),
-        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, texturaPremium: TEXTURA_PREMIUM,
+        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, texturaPremium: TEXTURA_PREMIUM, materiaisV4: MATERIAIS_V4,
       });
       if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
       vista3d = v; desenhar3d();
@@ -1336,7 +1337,7 @@
       if (!abrindoVitrine) return;
       caixa.classList.remove('hidden');
       const v = await m.criar(caixa, { NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, rotulo: i => ROTULO[i] || NOMES[i], aoTocarCasa: () => { },
-        vitrine: true, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, texturaPremium: TEXTURA_PREMIUM });
+        vitrine: true, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, texturaPremium: TEXTURA_PREMIUM, materiaisV4: MATERIAIS_V4 });
       if (!abrindoVitrine) { v.destruir(); caixa.classList.add('hidden'); return; }
       vitrine = v;
       // Exemplo fixo: Boa Viagem, Marco Zero e Recife Antigo construídos; quatro peões espalhados
