@@ -50,6 +50,10 @@
   // Reserva: se a ilustração de um imóvel não carregar, volta o emoji temático com fundo na cor do grupo (2D e 3D)
   const EMOJI = { 13: '🛒', 14: '🏠', 16: '🎓', 18: '🏘️', 19: '🌳', 21: '⛪', 23: '🔔', 24: '🎭', 26: '⚽', 27: '🌸', 29: '🌴', 31: '🏛️', 32: '💻', 34: '⭐', 37: '🦀', 39: '🏖️' };
   const SIMBOLO = { 0: '🏁', 2: '🎁', 4: '💸', 5: '🚇', 7: '⚠️', 10: '🚓', 12: '⚡', 15: '🚌', 17: '🎁', 20: '🏖️', 22: '⚠️', 25: '✈️', 28: '💧', 30: '🚨', 33: '🎁', 35: '⚓', 36: '⚠️', 38: '💸' };
+  // v0.9.23: ícones V4 do GPT (img/especiais-v4/*.svg) nas casas especiais; o SIMBOLO (emoji) fica de reserva se o arquivo faltar
+  const ESPECIAL = Object.fromEntries([[0, 'partida'], [2, 'deu-bom'], [4, 'iptu'], [5, 'metro'], [7, 'deu-aperreio'], [10, 'delegacia'], [12, 'energia'],
+    [15, 'terminal'], [17, 'deu-bom'], [20, 'folga-praia'], [22, 'deu-aperreio'], [25, 'aeroporto'], [28, 'agua'], [30, 'va-preso'], [33, 'deu-bom'],
+    [35, 'porto'], [36, 'deu-aperreio'], [38, 'taxa-luxo']].map(([i, n]) => [i, 'img/especiais-v4/' + n + '.svg']));
   // Nomes longos com hífen opcional (­) para não quebrar no meio da palavra de qualquer jeito
   const H = '­';
   const ROTULO = { 9: 'Imbiri' + H + 'beira', 10: 'Dele' + H + 'gacia', 13: 'Encruzi' + H + 'lhada', 14: 'Casa Ama' + H + 'rela', 15: 'Terminal', 19: 'Mada' + H + 'lena', 20: 'Folga na praia', 22: 'Deu Aper' + H + 'reio', 7: 'Deu Aper' + H + 'reio', 36: 'Deu Aper' + H + 'reio', 25: 'Aero' + H + 'porto', 30: 'Vá preso' };
@@ -96,10 +100,10 @@
   // Construções PC V2 (candidatas do GPT, teste): ?prediospremium usa models/buildings/premium/ no Premium do computador
   // Desde a v0.9.10 os prédios novos do GPT são o padrão no Premium do computador; ?prediosoriginais volta aos de antes.
   const PREDIOS_PREMIUM = !BUSCA.has('prediosoriginais');
-  // Visual definitivo aprovado: fundo acetinado no tabuleiro; menu atual preservado.
-  // Retorno de diagnóstico: ?texturav4=original ou ?materiaisv4=0 (não são necessários para jogar).
-  const TEXTURA_V4 = BUSCA.get('texturav4') === 'original' ? null : 'acetinado';
-  const TEXTURA_PREMIUM = TEXTURA_V4 ? 'img/cidade-v4-' + TEXTURA_V4 + '.webp' : null;
+  // Visual definitivo aprovado (v0.9.23): fundo acetinado V4 no tabuleiro (2D e 3D) e materiais 3D acetinados (só no
+  // Premium do computador; perfis leves ficam como antes). O menu continua o de sempre (menu-por-do-sol.webp).
+  // Diagnóstico, não precisa para jogar: ?texturav4=original volta ao fundo antigo; ?materiaisv4=0 aos materiais antigos.
+  const TEXTURA_PREMIUM = BUSCA.get('texturav4') === 'original' ? null : 'img/cidade-v4-acetinado.webp';
   const FUNDO_TABULEIRO = TEXTURA_PREMIUM ? 'url(' + TEXTURA_PREMIUM + '),url(img/cidade.webp)' : 'url(img/cidade.webp)';
   const MATERIAIS_V4 = BUSCA.get('materiaisv4') !== '0';
   const FUNDO_MENU = 'url(img/menu-por-do-sol.webp)';
@@ -145,7 +149,7 @@
       if (!(teste.getContext('webgl2') || teste.getContext('webgl'))) throw new Error('sem WebGL');
       const m = await import(new URL('js/tabuleiro3d.js' + (VERSAO ? '?v=' + VERSAO : ''), document.baseURI).href);
       const v = await m.criar(caixa, {
-        NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
+        NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, ESPECIAL,
         rotulo: i => ROTULO[i] || NOMES[i],
         aoTocarCasa: i => abrirFicha(i),
         cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, texturaPremium: TEXTURA_PREMIUM, materiaisV4: MATERIAIS_V4,
@@ -763,7 +767,13 @@
       const rot = el('span', (ROTULO[i] || nome).replace(/\u00ad/g, ''), 'nome'); rot.dataset.hifen = ROTULO[i] || nome; t.append(rot);
       let preco = null;
       if (PROPS[i]) { preco = el('small'); t.append(preco); }
-      if (SIMBOLO[i]) t.append(el('span', SIMBOLO[i], 'symbol'));
+      if (SIMBOLO[i]) {
+        const sim = el('span', undefined, 'symbol'); t.append(sim);
+        if (ESPECIAL[i]) {
+          const im = el('img'); im.src = ESPECIAL[i]; im.alt = ''; sim.append(im);
+          im.onerror = () => { sim.textContent = SIMBOLO[i]; };   // arquivo faltando: volta o emoji
+        } else sim.textContent = SIMBOLO[i];
+      }
       const peoes = el('div', undefined, 'tokens'); t.append(peoes);
       t.title = nome + (PROPS[i] ? ' — ' + fmt(PROPS[i].price) : '');
       t.onclick = () => abrirFicha(i);
@@ -1343,7 +1353,7 @@
       const m = await import(new URL('js/tabuleiro3d.js' + (VERSAO ? '?v=' + VERSAO : ''), document.baseURI).href);
       if (!abrindoVitrine) return;
       caixa.classList.remove('hidden');
-      const v = await m.criar(caixa, { NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, rotulo: i => ROTULO[i] || NOMES[i], aoTocarCasa: () => { },
+      const v = await m.criar(caixa, { NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, ESPECIAL, rotulo: i => ROTULO[i] || NOMES[i], aoTocarCasa: () => { },
         vitrine: true, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, texturaPremium: TEXTURA_PREMIUM, materiaisV4: MATERIAIS_V4 });
       if (!abrindoVitrine) { v.destruir(); caixa.classList.add('hidden'); return; }
       vitrine = v;
@@ -1563,7 +1573,7 @@
   function sair() {
     if (sala && S && S.phase !== 'over' && !confirm(souAnfitriao() ? 'Sair? A partida fica salva neste aparelho e você pode reabrir a sala em "Continuar partida salva".' : 'Sair da partida? Você pode voltar depois pelo menu.')) return;
     if (conexao) conexao.fechar();
-    // Volta ao menu mantendo os parâmetros de teste (?menuv4, ?texturav4…); só o convite (?sala=) sai
+    // Volta ao menu mantendo os parâmetros de teste do endereço (?texturav4, ?fps…); só o convite (?sala=) sai
     const q = new URLSearchParams(location.search); q.delete('sala');
     location.href = location.pathname + (q.toString() ? '?' + q : '');
   }
