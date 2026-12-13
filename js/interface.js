@@ -23,7 +23,22 @@
   const $ = id => document.getElementById(id);
 
   let EU = 0;
-  const CHAVE_SAVE = 'recife-v045-save', CHAVE_NOME = 'recife-nome';
+  const CHAVE_SAVE = 'recife-v045-save', CHAVE_NOME = 'recife-nome', CHAVE_PERSONAGEM = 'recife-personagem';
+  // Personagens (retrato em img/avatars/ e peão 3D). A escolha fica em S.players[j].personagem (não é regra:
+  // o motor ignora). Sem escolha, vale a ordem dos lugares, como antes.
+  const PERSONAGENS = ['foliao', 'folia', 'empresario', 'gamer', 'cozinheira', 'executivo', 'estudante', 'construtor'];
+  const NOME_PERSONAGEM = { foliao: 'Folião', folia: 'Foliã', empresario: 'Empresário', gamer: 'Gamer', cozinheira: 'Cozinheira', executivo: 'Executivo', estudante: 'Estudante', construtor: 'Construtor' };
+  const retrato = nome => 'img/avatars/0' + (PERSONAGENS.indexOf(nome) + 1) + '-' + nome + '.webp';
+  const personagemValido = n => PERSONAGENS.includes(n) ? n : null;
+  const personagemPreferido = () => { try { return personagemValido(localStorage.getItem(CHAVE_PERSONAGEM)) || 'foliao'; } catch (e) { return 'foliao'; } };
+  // Reparte sem repetir: cada um fica com a sua escolha se ainda estiver livre (pela ordem dos lugares);
+  // quem não escolheu, ou chegou depois, fica com o primeiro livre.
+  function repartirPersonagens(escolhas) {
+    const usados = new Set(), r = escolhas.map(e => { const n = personagemValido(e); if (n && !usados.has(n)) { usados.add(n); return n; } return null; });
+    return r.map(n => n || PERSONAGENS.find(x => !usados.has(x) && usados.add(x)));
+  }
+  const darPersonagens = (estado, escolhas) => repartirPersonagens(estado.players.map((_, j) => escolhas[j])).forEach((n, j) => { estado.players[j].personagem = n; });
+  const personagemDe = j => (S && S.players[j] && personagemValido(S.players[j].personagem)) || PERSONAGENS[j];
   const CHAVE_ANFITRIAO = 'recife-v05-anfitriao', CHAVE_CONVIDADO = 'recife-v05-convidado';
   const CORES_GRUPO = ['#87502d', '#79cde8', '#e27daf', '#e99b38', '#d65454', '#e6c246', '#329c64', '#325da8', '#9ba6ae', '#a4bfbf'];
   const CORES_JOG = ['#258eff', '#ef5350', '#44c57a', '#ffb436', '#b874ff', '#ff75b4', '#18cbd1', '#eee'];
@@ -99,7 +114,7 @@
       jogadores: S.players.map((p, j) => ({ pos: posDe(j), dead: p.dead })),
       vez: S.turn, atual: posDe(S.turn), trilha, selecionado,
       owners: S.owners, levels: S.levels, mortgages: S.mortgages,
-      eventoGrupo: S.event ? S.event.group : null, cores: CORES_JOG,
+      eventoGrupo: S.event ? S.event.group : null, cores: CORES_JOG, personagens: S.players.map((_, j) => personagemDe(j)),
       dados: dadosTemp || S.dice, rolando: dadosRolando, destino, passoMs: rapido() ? 45 : passoMs,
       voando: levando && passoAtual ? passoAtual.jogador : null, vooMs: rapido() ? 200 : VOO_MS,
       camera: focoCamera(),
@@ -836,6 +851,7 @@
     S.players.forEach((p, j) => {
       const c = cartoes[j];
       c.e.classList.toggle('active', j === S.turn); c.e.classList.toggle('faliu', p.dead);
+      if (c.e.dataset.personagem !== personagemDe(j)) { c.e.dataset.personagem = personagemDe(j); c.e.querySelector('.avatar').title = NOME_PERSONAGEM[personagemDe(j)]; }
       c.nome.textContent = p.name + (j === EU ? ' (você)' : '');
       c.pat.textContent = 'Patrimônio: ' + fmtCartao(R.patrimonio(S, j));
       c.e.title = p.name + ': ' + (p.dead ? 'faliu' : fmt(p.cash) + ' em dinheiro, patrimônio ' + fmt(R.patrimonio(S, j)));
@@ -1035,8 +1051,9 @@
   $('fimMenu').onclick = () => sair();
   $('revanche').onclick = () => {
     if (sala) return;
-    const jogadores = S.players.map(p => ({ name: p.name, isBot: p.isBot }));
+    const jogadores = S.players.map(p => ({ name: p.name, isBot: p.isBot })), antes = S.players.map(p => p.personagem);
     S = R.criarPartida({ jogadores, mode: S.mode, ajustes: S.ajustes || ajustesDeTeste() });
+    darPersonagens(S, antes);
     fecharFim(); abrirJogo();
   };
 
@@ -1309,7 +1326,8 @@
     if (relogio && !animando) enviarRelogio();
   }
   function transmitirLobby() {
-    sala.conns.forEach(c => { if (c) conexao.enviar(c, { t: 'lobby', jogadores: sala.lobby.map(j => j.nome) }); });
+    const pers = repartirPersonagens(sala.lobby.map(j => j.personagem));
+    sala.conns.forEach(c => { if (c) conexao.enviar(c, { t: 'lobby', jogadores: sala.lobby.map(j => j.nome), personagens: pers }); });
   }
   function processarFila() {
     while (fila.length && !animando) {
@@ -1327,7 +1345,7 @@
     sala = {
       papel: 'anfitriao', codigo, conectado: true, conns: [], offlineDesde: {},
       tokens: salvo ? salvo.tokens : ['anfitriao'],
-      lobby: salvo ? null : [{ nome: nomeDigitado(), token: 'anfitriao' }],
+      lobby: salvo ? null : [{ nome: nomeDigitado(), token: 'anfitriao', personagem: personagemPreferido() }],
       presenca: salvo ? S.players.map((p, i) => i === 0 || p.isBot) : [true]
     };
     if (salvo) S.players.forEach((p, i) => { if (!online(i)) sala.offlineDesde[i] = Date.now(); });
@@ -1355,7 +1373,7 @@
         if (S) { conexao.enviar(conn, { t: 'recusado', motivo: 'Essa partida já começou.' }); return; }
         if (sala.lobby.length >= 8) { conexao.enviar(conn, { t: 'recusado', motivo: 'A sala está cheia (8 jogadores).' }); return; }
         token = novoToken();
-        sala.lobby.push({ nome, token }); sala.tokens.push(token); sala.presenca.push(true);
+        sala.lobby.push({ nome, token, personagem: personagemValido(msg.personagem) }); sala.tokens.push(token); sala.presenca.push(true);
         lugar = sala.lobby.length - 1;
       }
       const antiga = sala.conns[lugar];
@@ -1395,6 +1413,7 @@
     if (humanos + bots < 2) { avisar('Espere um amigo entrar ou adicione um bot.'); return; }
     const jogadores = [...sala.lobby.map(j => ({ name: j.nome, isBot: false })), ...Array.from({ length: bots }, (_, i) => ({ name: 'Bot ' + (i + 1), isBot: true }))];
     S = R.criarPartida({ jogadores, mode: $('lobbyModo').value, ajustes: ajustesDeTeste() });
+    darPersonagens(S, sala.lobby.map(j => j.personagem));
     sala.presenca = jogadores.map((j, i) => j.isBot || i === 0 || !!sala.conns[i]);
     abrirJogo();
   }
@@ -1408,7 +1427,7 @@
     sala = { papel: 'convidado', codigo, conectado: false, token: salvo && salvo.codigo === codigo ? salvo.token : null, lobby: [], presenca: [] };
     desenharLobby('Conectando na sala…');
     conexao = Rede.entrarSala(codigo, {
-      abriu() { sala.conectado = true; conexao.enviar({ t: 'entrar', nome: nomeDigitado(), token: sala.token }); },
+      abriu() { sala.conectado = true; conexao.enviar({ t: 'entrar', nome: nomeDigitado(), token: sala.token, personagem: personagemPreferido() }); },
       mensagem: convidadoRecebe,
       caiu() { sala.conectado = false; esperando = false; if (S) { avisar('Conexão perdida. Reconectando…'); atualizar(); } else desenharLobby('Conexão perdida. Reconectando…'); },
       erro(tipo) { sala.conectado = false; if (S) avisar(ERROS_REDE[tipo]); else desenharLobby(ERROS_REDE[tipo] || 'Problema de conexão.', true); }
@@ -1421,7 +1440,7 @@
       sala.token = m.token;
       try { localStorage.setItem(CHAVE_CONVIDADO, JSON.stringify({ codigo: sala.codigo, token: m.token })); } catch (e) { }
     } else if (m.t === 'lobby') {
-      sala.lobby = m.jogadores.map(nome => ({ nome }));
+      sala.lobby = m.jogadores.map((nome, i) => ({ nome, personagem: personagemValido((m.personagens || [])[i]) }));
       if (!S) desenharLobby();
     } else if (m.t === 'estado') {
       EU = m.lugar; sala.presenca = m.presenca || [];
@@ -1470,7 +1489,13 @@
     const lista = $('lobbyJogadores'); lista.replaceChildren();
     if (sala.lobby && sala.lobby.length) {
       lista.append(el('h3', 'Jogadores na sala (' + sala.lobby.length + '/8)'));
-      sala.lobby.forEach((j, i) => lista.append(el('div', (i === 0 ? '👑 ' : '🟢 ') + j.nome + (host && i === 0 ? ' (você)' : ''), 'lobby-jogador')));
+      const pers = host ? repartirPersonagens(sala.lobby.map(j => j.personagem)) : sala.lobby.map((j, i) => j.personagem || PERSONAGENS[i]);
+      sala.lobby.forEach((j, i) => {
+        const linha = el('div', undefined, 'lobby-jogador'); linha.dataset.personagem = pers[i];
+        const im = el('img', undefined, 'lobby-retrato'); im.src = retrato(pers[i]); im.alt = NOME_PERSONAGEM[pers[i]];
+        linha.append(im, (i === 0 ? '👑 ' : '🟢 ') + j.nome + (host && i === 0 ? ' (você)' : '') + ' · ' + NOME_PERSONAGEM[pers[i]]);
+        lista.append(linha);
+      });
     }
 
     const opcoes = $('lobbyOpcoes'); opcoes.replaceChildren();
@@ -1500,6 +1525,7 @@
     const jogadores = Array.from({ length: n }, (_, i) => i === 0 ? { name: nome, isBot: false } : { name: 'Bot ' + i, isBot: true });
     EU = 0; sala = null;
     S = R.criarPartida({ jogadores, mode: $('mode').value, ajustes: ajustesDeTeste() });
+    darPersonagens(S, [personagemPreferido()]);
     abrirJogo();
   }
 
@@ -1523,6 +1549,27 @@
   if (codigoUrl.length === 5) { $('codigoSala').value = codigoUrl; $('convite').textContent = '🎉 Você foi convidado para a sala ' + codigoUrl + '! Digite seu nome e toque em Entrar.'; $('convite').classList.remove('hidden'); }
 
   $('start').onclick = comecar;
+  // Escolha do personagem no menu (cartões com o retrato; guardada neste aparelho)
+  function montarEscolha() {
+    const box = $('escolhaPersonagem'); if (!box) return;
+    const atual = personagemPreferido();
+    box.replaceChildren();
+    PERSONAGENS.forEach(n => {
+      const b = el('button', undefined, 'personagem-opcao'); b.type = 'button'; b.dataset.personagem = n;
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(n === atual)); b.tabIndex = n === atual ? 0 : -1;
+      const im = el('img'); im.src = retrato(n); im.alt = ''; im.loading = 'lazy';
+      b.append(im, el('span', NOME_PERSONAGEM[n]));
+      b.onclick = () => { try { localStorage.setItem(CHAVE_PERSONAGEM, n); } catch (e) { } montarEscolha(); box.querySelector('[aria-checked="true"]').focus(); };
+      box.append(b);
+    });
+    // setas mudam a escolha (padrão de grupo de opções)
+    box.onkeydown = e => {
+      const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return;
+      e.preventDefault(); const i = (PERSONAGENS.indexOf(personagemPreferido()) + k + 8) % 8;
+      box.children[i].click();
+    };
+  }
+  montarEscolha();
   $('pagarDivida').onclick = () => minha('pagarDivida');
   document.querySelectorAll('[data-gaveta]').forEach(b => { b.onclick = () => abrirGaveta(b.dataset.gaveta); });
   document.querySelectorAll('.gaveta-fechar').forEach(b => { b.onclick = fecharGavetas; });

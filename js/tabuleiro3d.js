@@ -322,17 +322,16 @@ export async function criar(container, op) {
     const cabeca = new THREE.Mesh(geoCabeca, mat); cabeca.position.y = 0.34; g.add(cabeca);
     return sombra(g);
   }
-  // Personagens (Meshy): o peão de cada jogador segue o retrato dele (mesma ordem de img/avatars/).
-  // Só os nomes em PERSONAGENS_PRONTOS têm arquivo; os outros usam o folião. Cada personagem só é
-  // baixado quando um jogador com ele entra na partida.
-  const figura = (cor, j) => {
-    const nome = PERSONAGENS[j], m = nome && modelos['personagem-' + nome];
+  // Personagens (Meshy): o peão de cada jogador usa o personagem escolhido (info.personagens[j]; sem
+  // escolha, a ordem dos retratos de img/avatars/). Só os nomes em PERSONAGENS_PRONTOS têm arquivo; os
+  // outros usam o folião. Cada personagem só é baixado quando um jogador com ele entra na partida.
+  const figura = (cor, nome) => {
+    const m = nome && modelos['personagem-' + nome];
     if (m) return m.clone(true);
     return modelos.foliao ? modelos.foliao.clone(true) : figuraProvisoria(cor);
   };
   const pedidosPersonagem = {};
-  function pedirPersonagem(j) {
-    const nome = PERSONAGENS[j];
+  function pedirPersonagem(nome) {
     if (!nome || !PERSONAGENS_PRONTOS.includes(nome) || pedidosPersonagem[nome]) return;
     pedidosPersonagem[nome] = carregador.loadAsync('models/tokens/personagens/' + nome + '.glb').then(gltf => {
       if (!vivo) return;
@@ -341,7 +340,7 @@ export async function criar(container, op) {
       obj.scale.setScalar(esc); obj.position.set(-c.x * esc, -caixa.min.y * esc, -c.z * esc);
       obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       modelos['personagem-' + nome] = new THREE.Group().add(obj);
-      peoes.forEach((pe, k) => pe && PERSONAGENS[k] === nome && trocarFigura(pe, k));
+      peoes.forEach(pe => pe && pe.personagem === nome && trocarFigura(pe));
     }).catch(() => { /* sem o arquivo: continua o folião */ });
   }
 
@@ -455,7 +454,7 @@ export async function criar(container, op) {
       obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       modelos[nome] = new THREE.Group().add(obj);
       modelos[nome].userData.tam = tam.clone().multiplyScalar(esc);   // largura, altura e fundo já na escala do tabuleiro
-      if (nome === 'foliao') peoes.forEach((pe, j) => pe && trocarFigura(pe, j));
+      if (nome === 'foliao') peoes.forEach(pe => pe && trocarFigura(pe));
       else for (const i in predios) { cena.remove(predios[i].peca); delete predios[i]; }
       if (ultimo) desenhar(ultimo);
     }).catch(() => { /* sem o arquivo: continua a peça provisória */ });
@@ -932,18 +931,19 @@ export async function criar(container, op) {
       sp.material.opacity = (u.brilho ? 1 : 0.75) * Math.min(1, t * 6) * (1 - t);
     }
   }
-  function trocarFigura(pe, j) {
+  function trocarFigura(pe) {
     if (pe.fig) pe.g.remove(pe.fig);
-    pe.fig = figura(pe.cor, j); pe.fig.position.y = A_BASE; pe.g.add(pe.fig);
-    pe.fig.userData.personagem = modelos['personagem-' + PERSONAGENS[j]] ? PERSONAGENS[j] : 'foliao';
+    pe.fig = figura(pe.cor, pe.personagem); pe.fig.position.y = A_BASE; pe.g.add(pe.fig);
+    pe.fig.userData.personagem = modelos['personagem-' + pe.personagem] ? pe.personagem : 'foliao';
   }
-  function criarPeao(cor, j) {
+  const personagemDoPeao = (info, j) => (info.personagens && PERSONAGENS.includes(info.personagens[j]) && info.personagens[j]) || PERSONAGENS[j];
+  function criarPeao(cor, j, personagem) {
     const g = new THREE.Group();
     const base = new THREE.Mesh(geoBase, matBase(cor)); base.castShadow = true;
     const friso = new THREE.Mesh(geoFriso, matFriso); friso.rotation.x = Math.PI / 2; friso.position.y = A_BASE - 0.012;
     g.add(base, friso);
-    const pe = { g, cor, fig: null, sombra: sombraContato(0.5), de: new THREE.Vector3(), para: new THREE.Vector3(), t0: 0, dur: 1, salto: 0, yaw: 0, parado: 0 };
-    trocarFigura(pe, j); pedirPersonagem(j);
+    const pe = { g, cor, personagem, fig: null, sombra: sombraContato(0.5), de: new THREE.Vector3(), para: new THREE.Vector3(), t0: 0, dur: 1, salto: 0, yaw: 0, parado: 0 };
+    trocarFigura(pe); pedirPersonagem(personagem);
     cena.add(g, pe.sombra);
     return pe;
   }
@@ -994,7 +994,9 @@ export async function criar(container, op) {
     info.jogadores.forEach(p => { if (!p.dead) juntos[p.pos] = (juntos[p.pos] || 0) + 1; });
     const agora = performance.now();
     info.jogadores.forEach((p, j) => {
-      if (!peoes[j]) { peoes[j] = criarPeao(info.cores[j], j); const pos = posicaoPeao(info, j); peoes[j].g.position.copy(pos); peoes[j].de.copy(pos); peoes[j].para.copy(pos); }
+      const quem = personagemDoPeao(info, j);
+      if (peoes[j] && peoes[j].personagem !== quem) { peoes[j].personagem = quem; trocarFigura(peoes[j]); pedirPersonagem(quem); }
+      if (!peoes[j]) { peoes[j] = criarPeao(info.cores[j], j, quem); const pos = posicaoPeao(info, j); peoes[j].g.position.copy(pos); peoes[j].de.copy(pos); peoes[j].para.copy(pos); }
       const pe = peoes[j];
       pe.g.visible = pe.sombra.visible = !p.dead;
       if (j === info.vez && !p.dead) pe.g.add(brilho); else if (brilho.parent === pe.g) pe.g.remove(brilho);
