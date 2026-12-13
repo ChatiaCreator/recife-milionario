@@ -322,3 +322,116 @@ header b{color:#fff;text-shadow:0 2px 2px #001a2a;font-weight:900}
 .mapa-jogo .gaveta #log{max-height:none;font-size:12px;line-height:1.45}
 @media(max-width:700px){.mapa-jogo .barra-gaveta{flex-direction:column;gap:2px;line-height:1.15}.mapa-jogo .barra-gaveta::before{width:22px;height:22px}}
 @media(max-height:500px) and (orientation:landscape){.mapa-jogo .barra-gaveta{flex-direction:column;gap:2px}.mapa-jogo .barra-gaveta::before{width:20px;height:20px}}
+
+/* PREMIUM V4 — protótipo aprovado. Camada visual, sem alterar layout funcional,
+   dimensões da cena 3D, estados hidden, regras ou eventos. Especificidade deliberada
+   para superar premium-studio.css e o bloco provisório carregados depois. */
+:root{
+ --v4-bg:#0B1921;--v4-panel:#172E37;--v4-raised:#243D45;
+ --v4-gold:#BFA064;--v4-paper:#EEE6D6;--v4-green:#356B58;
+ --v4-red:#8F4543;--v4-line:#435963;--v4-muted:#B5C5C8;
+ --v4-shadow:0 8px 24px #0005;
+}
+html body{background:var(--v4-bg);color:var(--v4-paper);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+html body :is(#menu,#lobby,#game,#fimDeJogo) button:not(.hidden){
+ background:var(--v4-raised);border:1px solid var(--v4-line);color:var(--v4-paper);
+ box-shadow:none;text-shadow:none;border-radius:8px;font-weight:650;
+ transition:background-color .15s,border-color .15s,transform .15s;
+}
+html body :is(#menu,#lobby,#game,#fimDeJogo) button:not(:disabled):hover{filter:none;background-color:#304B54;border-color:var(--v4-gold)}
+html body :is(#menu,#lobby,#game,#fimDeJogo) button:focus-visible{outline:2px solid #EEE6D6;outline-offset:3px}
+html body :is(#menu,#lobby,#game,#fimDeJogo) button:disabled{opacity:.55;cursor:default}
+html body :is(#menu,#lobby,#game,#fimDeJogo) button.gold,
+html body #menu .menu #criarSala,html body #menu .menu #resume,
+html body #game.mapa-jogo .barra-principal #roll,
+html body #game.mapa-jogo .barra-principal #end.primary,
+html body #fimDeJogo #revanche{
+ background:var(--v4-gold);color:var(--v4-bg);border-color:#CDB682;box-shadow:none;text-shadow:none;
+}
+html body :is(#menu,#lobby,#game,#fimDeJogo) button.gold:not(:disabled):hover,
+html body #menu .menu #criarSala:not(:disabled):hover,
+html body #menu .menu #resume:not(:disabled):hover,
+html body #game.mapa-jogo .barra-principal #roll:not(:disabled):hover,
+html body #game.mapa-jogo .barra-principal #end.primary:not(:disabled):hover,
+html body #fimDeJogo #revanche:not(:disabled):hover{background:#D0B67E}
+html body #game.mapa-jogo button.verde{background:var(--v4-green);border-color:#6B9A84}
+html body #game.mapa-jogo button.vermelho{background:var(--v4-red);border-color:#BD7771}
+html body :is(#menu,#lobby) .menu{
+ background:#0B1921F0;border:1px solid #BFA06488;border-radius:16px;
+ box-shadow:var(--v4-shadow);padding:clamp(14px,2vw,26px);color:var(--v4-paper);
+}
+html body :is(#menu,#lobby) .menu h2{color:#E3C58B;text-shadow:none;letter-spacing:0;font-weight:750}
+html body #menu .menu h3{color:var(--v4-paper);border-color:#435963;font-weight:650}
+html body :is(#menu,#lobby) .menu :is(input:not([type=range]),select),
+html body #game.mapa-jogo .gaveta :is(select,input:not([type=range]):not([type=checkbox])){
+ background:#172E37;color:var(--v4-paper);border:1px solid #607780;border-radius:7px;
+}
+html body #menu input::placeholder{color:#B5C5C8}
+html body #menu .menu #logo{max-height:clamp(90px,17vh,170px);width:auto;max-width:100%}
+html body #menu .menu p{color:var(--v4-muted)}
+html body #menu .menu .som-menu{
+ display:inline-flex;width:calc(50% - 5px);min-height:44px;margin:8px 2px 0;
+ align-items:center;justify-content:center;gap:4px;font-size:12px;
+}
+html body #menu .som-menu[aria-pressed="true"]{border-color:#819D8F;color:#D9E8DE}
+html body #menu .som-menu[aria-pressed="false"]{border-color:#56676E;color:#B5C5C8}
+html body #menu #escolhaPersonagem{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 12px}
+html body #menu .menu .personagem-opcao{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0;padding:5px 2px;min-width:0;min-height:44px;font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+html body #menu .menu .personagem-opcao img{width:100%;max-width:56px;aspect-ratio:1;object-fit:cover;border-radius:6px}
+html body #menu .menu .personagem-opcao[aria-checked="true"]{background:#34433D;border-color:var(--v4-gold);outline:2px solid var(--v4-gold);outline-offset:1px}
+html body #menu .escolha-titulo{font-weight:700;color:var(--v4-paper)}
+html body #lobby #lobbyJogadores{background:var(--v4-panel);border-color:var(--v4-line);border-radius:9px}
+html body #lobby .lobby-jogador{display:flex;align-items:center;gap:10px;background:var(--v4-raised);border:1px solid var(--v4-line);padding:9px;border-radius:7px}
+html body #lobby .lobby-retrato{width:42px;height:42px;flex:none;border-radius:6px;object-fit:cover}
+html body #lobby #lobbyStatus,html body #lobby .codigo-sala{color:#E3C58B;text-shadow:none}
+html body #game.mapa-jogo{
+ --map-navy:var(--v4-bg);--map-gold:var(--v4-gold);--map-paper:var(--v4-paper);
+ --map-panel:var(--v4-panel);--map-edge:0 3px 10px #0004;
+ background:radial-gradient(ellipse at 50% 40%,#243D45,#0B1921 85%);
+}
+html body #game.mapa-jogo #hudTopo,html body #game.mapa-jogo #barraAcoes{
+ background:var(--v4-bg);border-color:var(--v4-line);box-shadow:none;color:var(--v4-paper);
+}
+html body #game.mapa-jogo .mesa-tabuleiro .board3d{box-shadow:none;border-color:#435963}
+html body #game.mapa-jogo #players[data-arranjo] .player{
+ background:var(--v4-panel);border-color:var(--v4-line);border-left-color:var(--cor-jogador,#BFA064);
+ box-shadow:0 3px 10px #0004;border-radius:9px;
+}
+html body #game.mapa-jogo #players[data-arranjo] .player.active{
+ background:#21373D;border-color:var(--v4-gold);border-left-color:var(--cor-jogador,#BFA064);
+ outline:1px solid var(--v4-gold);outline-offset:0;box-shadow:none;
+}
+html body #game.mapa-jogo #players .player b{color:var(--v4-paper);font-weight:700}
+html body #game.mapa-jogo #players .player .player-saldo{color:#E3C58B;font-weight:750;font-variant-numeric:tabular-nums}
+html body #game.mapa-jogo #players .player .avatar{box-shadow:none;border-radius:7px}
+html body #game.mapa-jogo #players .player small{color:var(--v4-muted)}
+html body #game.mapa-jogo .barra-gaveta[aria-expanded="true"]{border-color:var(--v4-gold);box-shadow:none}
+html body #game.mapa-jogo #abrirMenu{background:var(--v4-raised) url("../img/map-ui/menu.svg") center/24px no-repeat}
+html body #game.mapa-jogo #visao3d{background:var(--v4-raised) url("../img/map-ui/visao.svg") 7px center/20px no-repeat}
+html body #game.mapa-jogo :is(.janela-contextual,.ficha-casa,.gaveta){background:var(--v4-panel);border-color:var(--v4-line);box-shadow:var(--v4-shadow)}
+html body #game.mapa-jogo .gaveta-titulo{color:#E3C58B;border-color:var(--v4-line)}
+html body #game.mapa-jogo .ficha-casa #detail{background:#E8DFCB;color:#172E37;border-color:#BFA064;box-shadow:none}
+html body #game.mapa-jogo .ficha-casa #detail b{color:#172E37}
+html body #game.mapa-jogo :is(#purchase,#obra,#divida,#auction,#offer){background:var(--v4-raised);border-color:var(--v4-line);box-shadow:none}
+html body #game.mapa-jogo #message.aviso-jogada{background:#0B1921F0;border-color:var(--v4-line);color:var(--v4-paper)}
+html body #game #gavetaMenu .gaveta-opcao{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;margin:7px 0;padding:8px 10px;background:var(--v4-raised);border:1px solid var(--v4-line);border-radius:7px}
+html body #game #gavetaMenu .som-opcao input[type=checkbox]{accent-color:#BFA064;width:21px;height:21px;flex:none;cursor:pointer}
+html body #game #gavetaMenu #somVolume{accent-color:#BFA064;max-width:60%;min-width:0;flex:1}
+html body #game #manage .acao-gestao{margin:8px 0;padding:8px;background:var(--v4-raised);border-radius:7px}
+html body #game #manage .acao-gestao .dica{display:block;font-size:12px;line-height:1.45;color:var(--v4-muted);opacity:1}
+html body #game #manage .dica-motivo{display:block;color:#E3C58B;font-size:12px;line-height:1.4;opacity:1}
+html body #fimDeJogo:not(.hidden){background:#0B1921F2}
+html body #fimDeJogo .studio-victory{background:var(--v4-panel);border:1px solid var(--v4-gold);box-shadow:var(--v4-shadow);color:var(--v4-paper)}
+html body #fimRanking li[data-vencedor="true"]{background:#384137;color:var(--v4-paper);border-color:var(--v4-gold)}
+html body #game #resumoCasa .studio-card,html body #game .cartas-mao .carta-mao .studio-card{background:var(--v4-panel);border-color:var(--v4-line);box-shadow:none}
+@media(min-width:1024px) and (min-height:550px){
+ html body #menu{justify-items:start;padding:clamp(16px,3vw,55px)}
+ html body #menu .menu{width:min(420px,100%);max-width:420px}
+ html body #game.mapa-jogo #mesa.mesa{gap:8px}
+}
+@media(max-height:800px) and (min-width:701px){
+ html body #menu .menu{padding:14px 18px}
+ html body #menu .menu #logo{max-height:100px}
+ html body #menu .menu .personagem-opcao img{max-width:42px}
+}
+@media(prefers-reduced-motion:reduce){html body :is(#menu,#lobby,#game,#fimDeJogo) button{transition:none}}
