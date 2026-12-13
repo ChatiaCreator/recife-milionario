@@ -19,7 +19,7 @@ const ALTURA_DO_NIVEL = [0.16, 0.48, 0.7, 0.92, 1.2];   // terreno, casa, sobrad
 const LARGURA_PREDIO = 0.8, FUNDO_PREDIO = 0.62;
 // Personagens dos peões, na ordem dos retratos (img/avatars/01..08). PRONTOS = com GLB em models/tokens/personagens/.
 const PERSONAGENS = ['foliao', 'folia', 'empresario', 'gamer', 'cozinheira', 'executivo', 'estudante', 'construtor'];
-const PERSONAGENS_PRONTOS = ['cozinheira'];
+const PERSONAGENS_PRONTOS = ['folia', 'empresario', 'gamer', 'cozinheira', 'executivo', 'estudante', 'construtor'];
 const MODELOS = {
   foliao: { arquivo: 'models/tokens/foliao.glb', altura: 0.56 },          // mascote dos peões (Meshy)
   terreno: { arquivo: 'models/buildings/terreno.glb', nivel: 0 },                   // Terreno comprado

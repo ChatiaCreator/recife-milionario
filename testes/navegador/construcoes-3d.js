@@ -1,6 +1,6 @@
 // Construções 3D (Lote 02): nomes e peões continuam visíveis, níveis distinguíveis e variantes no lugar certo.
 // Também confere as construções PC V2 (padrão no computador desde a v0.9.10; ?prediosoriginais volta às de antes)
-// e o personagem de cada peão (cozinheira = 5º jogador; os outros, folião).
+// e o personagem de cada peão (mesma ordem dos retratos de img/avatars/).
 // Precisa do Playwright e de um servidor local:
 //   python3 -m http.server 8765   e depois   node testes/navegador/construcoes-3d.js [url]
 const { chromium, devices } = require('playwright');
@@ -49,9 +49,10 @@ async function foto(page) { return (await page.locator('#board3d').screenshot())
       ok(!pp.ligado && Object.values(pp.origem).every(o => o === 'original'), rotulo + ': construções de sempre (celular ou ?prediosoriginais)');
     }
     // Personagens: o 5º jogador (cozinheira) tem o seu; os outros continuam com o folião
-    await page.waitForFunction(() => window.__jogo.vista3d().personagens()[4] === 'cozinheira', null, { timeout: 60000 }).catch(() => {});
+    const ORDEM = ['foliao', 'folia', 'empresario', 'gamer', 'cozinheira', 'executivo', 'estudante', 'construtor'];
+    await page.waitForFunction(o => JSON.stringify(window.__jogo.vista3d().personagens()) === JSON.stringify(o), ORDEM, { timeout: 90000 }).catch(() => {});
     const pers = await page.evaluate(() => window.__jogo.vista3d().personagens());
-    ok(pers.length === 8 && pers[4] === 'cozinheira' && pers.every((p, j) => j === 4 || p === 'foliao'), 'peões: cozinheira no 5º jogador, folião nos outros ' + JSON.stringify(pers));
+    ok(JSON.stringify(pers) === JSON.stringify(ORDEM), 'peões: cada jogador com o personagem do seu retrato ' + JSON.stringify(pers));
     // Espera a vez da Ana (os robôs ficam parados)
     await page.waitForFunction(() => { const s = window.__jogo.estado(); return s.turn === 0 && s.phase === 'roll' && !document.getElementById('roll').disabled; }, null, { timeout: 60000 });
 
