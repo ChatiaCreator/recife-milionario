@@ -159,11 +159,11 @@ export async function criar(container, op) {
     superficie(I, B, -I, I, PPU_FAIXA),    // direita
   ];
   const centro = superficie(-I, I, -I, I, 2048 / 9);
-  // Fundo premium (?texturapremium): img/cidade-premium.webp (2048×2048) no miolo de 2048×2048 (1 pixel da imagem
+  // Fundo premium (?texturav4=acetinado|suave; op.texturaPremium = arquivo): img/cidade-v4-*.webp (2048×2048) no miolo de 2048×2048 (1 pixel da imagem
   // por pixel da textura, sem esticar). Mipmaps + filtro trilinear + sRGB e anisotropia de até 16×, limitada pela
   // placa de vídeo, em qualquer perfil. Se o arquivo faltar, volta ao img/cidade.webp.
   const FUNDO_PREMIUM = !!op.texturaPremium;
-  const fundoInfo = { arquivo: FUNDO_PREMIUM ? 'img/cidade-premium.webp' : 'img/cidade.webp', premium: FUNDO_PREMIUM, largura: 0, altura: 0, ms: null, tela: centro.tela.width };
+  const fundoInfo = { arquivo: FUNDO_PREMIUM ? op.texturaPremium : 'img/cidade.webp', premium: FUNDO_PREMIUM, largura: 0, altura: 0, ms: null, tela: centro.tela.width };
   if (FUNDO_PREMIUM) {
     const t = centro.tex;
     t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
@@ -1349,7 +1349,7 @@ export async function criar(container, op) {
     lancar,
     facesParaCima,
     modelosCarregados: () => Object.keys(modelos),
-    // Fundo do tabuleiro (?texturapremium): arquivo, tamanho da imagem, tempo de carga e filtros da textura do miolo
+    // Fundo do tabuleiro (?texturav4): arquivo, tamanho da imagem, tempo de carga e filtros da textura do miolo
     fundo: () => { const t = centro.tex; return { ...fundoInfo, aniso: t.anisotropy, anisoGpu: renderer.capabilities.getMaxAnisotropy(), mipmaps: t.generateMipmaps,
       trilinear: t.minFilter === THREE.LinearMipmapLinearFilter && t.magFilter === THREE.LinearFilter, srgb: t.colorSpace === THREE.SRGBColorSpace }; },
     prediosPremium: () => ({ ligado: PREDIOS_V2, origem: { ...origemPredio }, corrigidos: Object.keys(predioLegado),

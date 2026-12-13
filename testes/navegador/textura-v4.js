@@ -1,11 +1,11 @@
-// Fundo premium do tabuleiro (?texturapremium, experimental): img/cidade-premium.webp 2048×2048 no miolo do 3D
+// Texturas Premium V4 (?texturav4=acetinado|suave, experimental): img/cidade-v4-*.webp 2048×2048 no miolo do 3D
 // (e no 2D), sem esticar, com mipmaps, filtro trilinear, sRGB e anisotropia de até 16× (limitada pela placa).
 // Compara com o fundo de sempre em Full HD e QHD: logo, 40 casas, dados, construções e personagens intactos,
 // tempo de carga, chamadas de desenho e nitidez do miolo (variância do laplaciano na captura).
 // Uso: python3 -m http.server 8765   e depois   node testes/navegador/textura-premium.js [url]
 const { chromium } = require('playwright');
 const URL = process.argv[2] || 'http://127.0.0.1:8765/';
-const OUT = '/tmp/textura-premium-';
+const OUT = '/tmp/textura-v4-';
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const falhas = [], erros = [];
 const ok = (c, msg) => { console.log((c ? '  ok   ' : '  FALHA ') + msg); if (!c) falhas.push(msg); };
@@ -36,7 +36,7 @@ const nitidez = async (page, r) => page.evaluate(async ([b64, r]) => {
   const browser = await chromium.launch({ args: ARGS });
   for (const [nome, tela] of [['Full HD', { width: 1920, height: 1080 }], ['QHD', { width: 2560, height: 1440 }]]) {
     const res = {};
-    for (const [rot, busca] of [['original', '?semvitrine'], ['premium', '?semvitrine&texturapremium']]) {
+    for (const [rot, busca] of [['original', '?semvitrine'], ['acetinado', '?semvitrine&texturav4=acetinado'], ['suave', '?semvitrine&texturav4=suave']]) {
       console.log(nome + ' · ' + rot);
       const { ctx, page, faltando } = await abrir(browser, tela, busca);
       await page.waitForFunction(() => { const v = window.__jogo.vista3d(); return v && v.fundo().largura && v.fundo().logo && v.modelosCarregados().includes('foliao') && v.personagens().length === 4; }, null, { timeout: 120000 });
@@ -48,8 +48,8 @@ const nitidez = async (page, r) => page.evaluate(async ([b64, r]) => {
         const dentro = ([x, y]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
         return { casas: [...Array(40)].map((_, i) => v.casaNaTela(i)).every(dentro), dados: v.dadosNaTela().every(dentro), centro: v.casaNaTela(0) && [r.left + r.width / 2, r.top + r.height / 2], pers: v.personagens(), mod: v.modelosCarregados() };
       });
-      if (rot === 'premium') {
-        ok(f.premium && f.arquivo === 'img/cidade-premium.webp' && !f.falhou, nome + ': carregou img/cidade-premium.webp');
+      if (rot !== 'original') {
+        ok(f.premium && f.arquivo === 'img/cidade-v4-' + rot + '.webp' && !f.falhou, nome + ': carregou img/cidade-v4-' + rot + '.webp');
         ok(f.largura === 2048 && f.altura === 2048 && f.tela === 2048, nome + ': imagem 2048×2048 no miolo de ' + f.tela + '×' + f.tela + ' (1 para 1, sem esticar)');
         ok(f.aniso === Math.min(16, f.anisoGpu) && f.mipmaps && f.trilinear && f.srgb, nome + ': anisotropia ' + f.aniso + '× (placa permite ' + f.anisoGpu + '×), mipmaps, trilinear, sRGB');
       } else ok(f.arquivo === 'img/cidade.webp' && !f.premium, nome + ': sem o parâmetro, o fundo de sempre');
@@ -71,15 +71,25 @@ const nitidez = async (page, r) => page.evaluate(async ([b64, r]) => {
       ok(j.jogo === 5 && j.peao === 5, nome + ' · ' + rot + ': jogada normal (peão na casa ' + j.peao + ')');
       await ctx.close();
     }
-    ok(res.premium.chamadas === res.original.chamadas && res.premium.tri === res.original.tri, nome + ': mesmas chamadas de desenho e triângulos (' + res.premium.chamadas + ', ' + res.premium.tri + ')');
-    console.log('       nitidez do miolo: original ' + res.original.nit.toFixed(0) + ' → premium ' + res.premium.nit.toFixed(0));
+    for (const v of ['acetinado', 'suave']) ok(res[v].chamadas === res.original.chamadas && res[v].tri === res.original.tri, nome + ' · ' + v + ': mesmas chamadas de desenho e triângulos (' + res[v].chamadas + ', ' + res[v].tri + ')');
+    console.log('       nitidez do miolo: original ' + res.original.nit.toFixed(0) + ' · acetinado ' + res.acetinado.nit.toFixed(0) + ' · suave ' + res.suave.nit.toFixed(0));
   }
-  console.log('2D');
-  {
-    const { ctx, page } = await abrir(browser, { width: 1920, height: 1080 }, '?semvitrine&texturapremium', '2d');
-    const bg = await page.evaluate(() => document.querySelector('#board .center') && getComputedStyle(document.querySelector('#board .center')).backgroundImage);
-    ok(/cidade-premium\.webp/.test(bg || ''), '2D com ?texturapremium usa o fundo premium');
-    await page.screenshot({ path: OUT + '2D-premium.png' });
+  console.log('2D e menu');
+  for (const [rot, busca, cidade, menu] of [['original', '?semvitrine', null, null], ['acetinado', '?semvitrine&texturav4=acetinado', 'cidade-v4-acetinado', 'menu-v4-acetinado'],
+    ['suave', '?semvitrine&texturav4=suave', 'cidade-v4-suave', 'menu-v4-suave'], ['atalho', '?semvitrine&texturapremium', 'cidade-v4-acetinado', 'menu-v4-acetinado'], ['valor errado', '?semvitrine&texturav4=xyz', null, null]]) {
+    const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    await ctx.addInitScript(() => { localStorage.setItem('recife-visao', '2d'); });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => erros.push(busca + ': ' + e.message));
+    await page.goto(URL + busca); await page.waitForTimeout(600);
+    const m = await page.evaluate(() => getComputedStyle(document.getElementById('menu')).backgroundImage);
+    ok(menu ? m.includes(menu + '.webp') && m.indexOf(menu) < m.indexOf('menu-por-do-sol') : !/menu-v4/.test(m) && /menu-por-do-sol/.test(m), 'menu ' + rot + ': ' + (menu || 'fundo de sempre') + (menu ? ' (com o de sempre por baixo)' : ''));
+    if (rot === 'acetinado' || rot === 'original') await page.screenshot({ path: OUT + 'menu-' + rot + '.png' });
+    await page.fill('#name', 'Ana'); await page.selectOption('#count', '4'); await page.selectOption('#mode', 'resenha'); await page.click('#start');
+    await page.waitForFunction(() => window.__jogo && window.__jogo.estado() && document.querySelector('#board .center'), null, { timeout: 30000 });
+    const bg = await page.evaluate(() => getComputedStyle(document.querySelector('#board .center')).backgroundImage);
+    ok(cidade ? bg.includes(cidade + '.webp') && /cidade\.webp/.test(bg) : !/cidade-v4/.test(bg) && /cidade\.webp/.test(bg), '2D ' + rot + ': ' + (cidade || 'fundo de sempre'));
+    if (rot !== 'atalho' && rot !== 'valor errado') await page.screenshot({ path: OUT + '2D-' + rot + '.png' });
     await ctx.close();
   }
   await browser.close();
