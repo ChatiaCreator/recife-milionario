@@ -1539,7 +1539,7 @@
   }
 
   if (!$('menu').classList.contains('hidden')) ligarVitrine();
-  $('menu').style.backgroundImage = $('lobby').style.backgroundImage = 'linear-gradient(90deg,#06263c55,transparent),url(img/menu.webp)';
+  $('menu').style.backgroundImage = $('lobby').style.backgroundImage = 'linear-gradient(90deg,#06263c55,transparent),url(img/menu-por-do-sol.webp)';   // v0.9.14: pôr do sol no Recife Antigo (a imagem antiga, img/menu.webp, continua no projeto)
   try { $('name').value = localStorage.getItem(CHAVE_NOME) || ''; } catch (e) { }
   const save = lerSave();
   if (save) { $('resume').classList.remove('hidden'); if (save.anfitriao) $('resume').textContent = 'Reabrir sala ' + save.anfitriao.codigo + ' (partida salva)'; }
