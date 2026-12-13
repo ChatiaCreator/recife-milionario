@@ -42,8 +42,12 @@
   const CHAVE_ANFITRIAO = 'recife-v05-anfitriao', CHAVE_CONVIDADO = 'recife-v05-convidado';
   const CORES_GRUPO = ['#87502d', '#79cde8', '#e27daf', '#e99b38', '#d65454', '#e6c246', '#329c64', '#325da8', '#9ba6ae', '#a4bfbf'];
   const CORES_JOG = ['#258eff', '#ef5350', '#44c57a', '#ffb436', '#b874ff', '#ff75b4', '#18cbd1', '#eee'];
-  const ARTE = { 1: 'img/ibura.webp', 3: 'img/jordao.webp', 6: 'img/afogados.webp', 8: 'img/estancia.webp', 9: 'img/imbiribeira.webp', 11: 'img/arruda.webp' };
-  // Imóveis ainda sem ilustração: emoji temático + fundo na cor do grupo
+  const ARTE = { 1: 'img/ibura.webp', 3: 'img/jordao.webp', 6: 'img/afogados.webp', 8: 'img/estancia.webp', 9: 'img/imbiribeira.webp', 11: 'img/arruda.webp',
+    // v0.9.21: catálogo V4 do GPT (512×512) para as 16 casas que usavam emoji
+    13: 'img/encruzilhada.webp', 14: 'img/casa-amarela.webp', 16: 'img/varzea.webp', 18: 'img/torre.webp', 19: 'img/madalena.webp', 21: 'img/carmo.webp',
+    23: 'img/alto-da-se.webp', 24: 'img/olinda.webp', 26: 'img/aflitos.webp', 27: 'img/gracas.webp', 29: 'img/jaqueira.webp', 31: 'img/recife-antigo.webp',
+    32: 'img/porto-digital.webp', 34: 'img/marco-zero.webp', 37: 'img/pina.webp', 39: 'img/boa-viagem.webp' };
+  // Reserva: se a ilustração de um imóvel não carregar, volta o emoji temático com fundo na cor do grupo (2D e 3D)
   const EMOJI = { 13: '🛒', 14: '🏠', 16: '🎓', 18: '🏘️', 19: '🌳', 21: '⛪', 23: '🔔', 24: '🎭', 26: '⚽', 27: '🌸', 29: '🌴', 31: '🏛️', 32: '💻', 34: '⭐', 37: '🦀', 39: '🏖️' };
   const SIMBOLO = { 0: '🏁', 2: '🎁', 4: '💸', 5: '🚇', 7: '⚠️', 10: '🚓', 12: '⚡', 15: '🚌', 17: '🎁', 20: '🏖️', 22: '⚠️', 25: '✈️', 28: '💧', 30: '🚨', 33: '🎁', 35: '⚓', 36: '⚠️', 38: '💸' };
   // Nomes longos com hífen opcional (­) para não quebrar no meio da palavra de qualquer jeito
@@ -748,11 +752,15 @@
       const y = i <= 10 ? 11 : i <= 20 ? 21 - i : i <= 30 ? 1 : i - 29;
       t.style.gridColumn = x; t.style.gridRow = y;
       t.style.borderTopColor = PROPS[i] ? CORES_GRUPO[PROPS[i].group] : '#e1c27a';
-      if (ARTE[i]) { const im = el('img', undefined, 'tile-art'); im.src = ARTE[i]; im.alt = ''; im.loading = 'lazy'; t.append(im); }
-      else if (EMOJI[i]) {
-        t.classList.add('sem-arte'); t.append(el('span', EMOJI[i], 'emoji'));
+      const semArte = antes => {
+        t.classList.add('sem-arte'); t.insertBefore(el('span', EMOJI[i], 'emoji'), antes || null);
         t.style.background = 'linear-gradient(160deg,#fff8e6 35%,' + CORES_GRUPO[PROPS[i].group] + '66)';
+      };
+      if (ARTE[i]) {
+        const im = el('img', undefined, 'tile-art'); im.src = ARTE[i]; im.alt = ''; im.loading = 'lazy'; t.append(im);
+        if (EMOJI[i]) im.onerror = () => { semArte(im); im.remove(); };   // arquivo faltando: volta o emoji
       }
+      else if (EMOJI[i]) semArte();
       const rot = el('span', (ROTULO[i] || nome).replace(/\u00ad/g, ''), 'nome'); rot.dataset.hifen = ROTULO[i] || nome; t.append(rot);
       let preco = null;
       if (PROPS[i]) { preco = el('small'); t.append(preco); }
