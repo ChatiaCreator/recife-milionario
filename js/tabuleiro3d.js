@@ -159,12 +159,30 @@ export async function criar(container, op) {
     superficie(I, B, -I, I, PPU_FAIXA),    // direita
   ];
   const centro = superficie(-I, I, -I, I, 2048 / 9);
+  // Fundo premium (?texturav4=acetinado|suave; op.texturaPremium = arquivo): img/cidade-v4-*.webp (2048×2048) no miolo de 2048×2048 (1 pixel da imagem
+  // por pixel da textura, sem esticar). Mipmaps + filtro trilinear + sRGB e anisotropia de até 16×, limitada pela
+  // placa de vídeo, em qualquer perfil. Se o arquivo faltar, volta ao img/cidade.webp.
+  const FUNDO_PREMIUM = !!op.texturaPremium;
+  const fundoInfo = { arquivo: FUNDO_PREMIUM ? op.texturaPremium : 'img/cidade.webp', premium: FUNDO_PREMIUM, largura: 0, altura: 0, ms: null, tela: centro.tela.width };
+  if (FUNDO_PREMIUM) {
+    const t = centro.tex;
+    t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+    t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+    t.colorSpace = THREE.SRGBColorSpace;
+  }
   let ctx = faixas[0].ctx;
 
   const imagens = {};
-  const pendentes = [['cidade', 'img/cidade.webp'], ['logo', 'img/logo.webp'], ...Object.entries(ARTE)];
-  Promise.all(pendentes.map(async ([k, src]) => { imagens[k] = await carregarImagem(src); }))
-    .then(() => { pintarCentro(); if (ultimo) { assinaturaTex = ''; desenhar(ultimo); } });
+  const pendentes = [['cidade', fundoInfo.arquivo], ['logo', 'img/logo.webp'], ...Object.entries(ARTE)];
+  const t0Fundo = performance.now();
+  Promise.all(pendentes.map(async ([k, src]) => {
+    imagens[k] = await carregarImagem(src);
+    if (k === 'cidade') {
+      if (!imagens.cidade && FUNDO_PREMIUM) { fundoInfo.arquivo = 'img/cidade.webp'; fundoInfo.falhou = true; imagens.cidade = await carregarImagem('img/cidade.webp'); }
+      if (imagens.cidade) { fundoInfo.largura = imagens.cidade.width; fundoInfo.altura = imagens.cidade.height; fundoInfo.ms = Math.round(performance.now() - t0Fundo); }
+    }
+  }))
+    .then(() => { fundoInfo.logo = !!imagens.logo; pintarCentro(); if (ultimo) { assinaturaTex = ''; desenhar(ultimo); } });
 
   function quebrar(texto, largura) {
     const palavras = texto.replace(/­/g, '').split(' '), linhas = [];
@@ -1331,6 +1349,9 @@ export async function criar(container, op) {
     lancar,
     facesParaCima,
     modelosCarregados: () => Object.keys(modelos),
+    // Fundo do tabuleiro (?texturav4): arquivo, tamanho da imagem, tempo de carga e filtros da textura do miolo
+    fundo: () => { const t = centro.tex; return { ...fundoInfo, aniso: t.anisotropy, anisoGpu: renderer.capabilities.getMaxAnisotropy(), mipmaps: t.generateMipmaps,
+      trilinear: t.minFilter === THREE.LinearMipmapLinearFilter && t.magFilter === THREE.LinearFilter, srgb: t.colorSpace === THREE.SRGBColorSpace }; },
     prediosPremium: () => ({ ligado: PREDIOS_V2, origem: { ...origemPredio }, corrigidos: Object.keys(predioLegado),
       materiais: Object.fromEntries(Object.keys(origemPredio).filter(n => modelos[n]).map(n => { let m = null; modelos[n].traverse(o => { if (o.isMesh && !m) { const c = o.geometry.getAttribute('color'); m = { nome: o.material.name, metal: o.material.metalness, aspereza: o.material.roughness, cor: c ? c.array.constructor.name + '/' + c.itemSize : null }; } }); return [n, m]; })) }),
     // Para os testes: posição de cada peão no tabuleiro (casa mais próxima) e números do desenho

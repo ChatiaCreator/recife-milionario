@@ -92,6 +92,13 @@
   // Construções PC V2 (candidatas do GPT, teste): ?prediospremium usa models/buildings/premium/ no Premium do computador
   // Desde a v0.9.10 os prédios novos do GPT são o padrão no Premium do computador; ?prediosoriginais volta aos de antes.
   const PREDIOS_PREMIUM = !BUSCA.has('prediosoriginais');
+  // Texturas Premium V4 (GPT, experimental): ?texturav4=acetinado (recomendada) ou ?texturav4=suave troca o fundo do
+  // tabuleiro (img/cidade-v4-*.webp, 2048×2048, no 2D e no 3D) e o fundo do menu (img/menu-v4-*.webp, 2560×1440).
+  // ?texturapremium = acetinado. Sem parâmetro, nada muda. Arquivo ausente = volta à imagem de sempre.
+  const TEXTURA_V4 = ['acetinado', 'suave'].includes(BUSCA.get('texturav4')) ? BUSCA.get('texturav4') : BUSCA.has('texturapremium') ? 'acetinado' : null;
+  const TEXTURA_PREMIUM = TEXTURA_V4 ? 'img/cidade-v4-' + TEXTURA_V4 + '.webp' : null;
+  const FUNDO_TABULEIRO = TEXTURA_PREMIUM ? 'url(' + TEXTURA_PREMIUM + '),url(img/cidade.webp)' : 'url(img/cidade.webp)';
+  const FUNDO_MENU = (TEXTURA_V4 ? 'url(img/menu-v4-' + TEXTURA_V4 + '.webp),' : '') + 'url(img/menu-por-do-sol.webp)';
   const AJUSTE_PREMIUM = MAPA_PREMIUM ? { luz: BUSCA.get('luz') || undefined, tom: BUSCA.get('tom') || undefined, exposicao: numero('exposicao'), camera: numero('camera') } : {};
   // O tabuleiro 3D (js/tabuleiro3d.js + three.js) só é baixado quando a pessoa liga a visão 3D.
   const CHAVE_VISAO = 'recife-visao';
@@ -137,7 +144,7 @@
         NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO,
         rotulo: i => ROTULO[i] || NOMES[i],
         aoTocarCasa: i => abrirFicha(i),
-        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM,
+        cenario: CENARIO, ...AJUSTE_PREMIUM, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, texturaPremium: TEXTURA_PREMIUM,
       });
       if (!abrindo3d) { v.destruir(); return; }   // desligou enquanto carregava
       vista3d = v; desenhar3d();
@@ -729,7 +736,7 @@
   function criarTabuleiro() {
     const b = $('board'); b.replaceChildren(); casas.length = 0;
     const centro = el('div', undefined, 'center');
-    centro.style.backgroundImage = 'linear-gradient(#052c4310,#052c4330),url(img/cidade.webp)';
+    centro.style.backgroundImage = 'linear-gradient(#052c4310,#052c4330),' + FUNDO_TABULEIRO;
     const logo = el('img'); logo.src = 'img/logo.webp'; logo.alt = '';
     const dados = el('div'); dados.id = 'dice';
     centro.append(logo, dados); b.append(centro);
@@ -1329,7 +1336,7 @@
       if (!abrindoVitrine) return;
       caixa.classList.remove('hidden');
       const v = await m.criar(caixa, { NOMES, PROPS, CORES_GRUPO, ARTE, EMOJI, SIMBOLO, rotulo: i => ROTULO[i] || NOMES[i], aoTocarCasa: () => { },
-        vitrine: true, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM });
+        vitrine: true, qualidade: qualidadeEscolhida(), prediosPremium: PREDIOS_PREMIUM, texturaPremium: TEXTURA_PREMIUM });
       if (!abrindoVitrine) { v.destruir(); caixa.classList.add('hidden'); return; }
       vitrine = v;
       // Exemplo fixo: Boa Viagem, Marco Zero e Recife Antigo construídos; quatro peões espalhados
@@ -1572,7 +1579,7 @@
   }
 
   if (!$('menu').classList.contains('hidden')) ligarVitrine();
-  $('menu').style.backgroundImage = $('lobby').style.backgroundImage = 'linear-gradient(90deg,#06263c55,transparent),url(img/menu-por-do-sol.webp)';   // v0.9.14: pôr do sol no Recife Antigo (a imagem antiga, img/menu.webp, continua no projeto)
+  $('menu').style.backgroundImage = $('lobby').style.backgroundImage = 'linear-gradient(90deg,#06263c55,transparent),' + FUNDO_MENU;   // v0.9.14: pôr do sol no Recife Antigo (a imagem antiga, img/menu.webp, continua no projeto)
   try { $('name').value = localStorage.getItem(CHAVE_NOME) || ''; } catch (e) { }
   const save = lerSave();
   if (save) { $('resume').classList.remove('hidden'); if (save.anfitriao) $('resume').textContent = 'Reabrir sala ' + save.anfitriao.codigo + ' (partida salva)'; }
