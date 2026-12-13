@@ -1136,18 +1136,69 @@
     box.append(sel);
   }
 
+  // Dicas dos botões de gestão: o que cada um faz e, quando está desligado, por quê.
+  // Só lê as regras (R.*); não muda nada nelas.
+  const listaNomes = ks => ks.map(k => NOMES[k]).join(ks.length > 2 ? ', ' : ' e ').replace(/, ([^,]*)$/, ' e $1');
+  function motivoVez() {
+    if (vezLivre()) return null;
+    if (S.turn !== EU) return 'Não é a sua vez (agora joga ' + S.players[S.turn].name + ').';
+    return 'Espere a jogada terminar.';
+  }
+  function motivosGestao(i) {
+    const p = S.players[EU], q = PROPS[i], nivel = S.levels[i] || 0, grupo = R.grupoDe(i), vez = motivoVez();
+    const m = {};
+    // Construir
+    if (!q.cost || q.group >= 8) m.build = 'Este imóvel não recebe construção.';
+    else if (S.mode === 'turbo') {
+      const t = R.motivoSemObra(S, i, EU);
+      m.build = t === 'maximo' ? 'Já está no nível máximo (Complexo).' : t === 'bairro' ? 'O Complexo exige o bairro inteiro: falta ' + listaNomes(grupo.filter(k => S.owners[k] !== EU || S.mortgages[k])) + '.'
+        : t === 'saldo' ? 'Saldo insuficiente: precisa de ' + fmt(q.cost) + '.' : t ? 'No Turbo, você constrói quando para no seu imóvel.' : null;
+    } else {
+      const faltam = grupo.filter(k => S.owners[k] !== EU), hipot = grupo.filter(k => S.mortgages[k]);
+      const menor = Math.min(...grupo.map(k => S.levels[k] || 0));
+      m.build = faltam.length ? 'Precisa do bairro inteiro: falta ' + listaNomes(faltam) + '.'
+        : hipot.length ? 'Resgate antes a hipoteca de ' + listaNomes(hipot) + '.'
+        : nivel >= 4 ? 'Já está no nível máximo (Complexo).'
+        : nivel > menor ? 'Construa por igual: primeiro em ' + listaNomes(grupo.filter(k => (S.levels[k] || 0) === menor)) + '.'
+        : p.cash < q.cost ? 'Saldo insuficiente: precisa de ' + fmt(q.cost) + '.' : vez;
+    }
+    // Vender
+    const maior = Math.max(...grupo.map(k => S.levels[k] || 0));
+    m.sell = !nivel ? 'Não há construção para vender.' : nivel < maior ? 'Venda por igual: primeiro em ' + listaNomes(grupo.filter(k => (S.levels[k] || 0) === maior)) + '.' : vez;
+    // Hipotecar
+    m.mortgage = S.mortgages[i] ? 'Já está hipotecado.' : grupo.some(k => S.levels[k] > 0) ? 'Venda antes as construções do bairro (' + listaNomes(grupo.filter(k => S.levels[k] > 0)) + ').' : vez;
+    // Resgatar
+    m.redeem = !S.mortgages[i] ? 'Não está hipotecado.' : p.cash < R.custoResgate(i) ? 'Saldo insuficiente: precisa de ' + fmt(R.custoResgate(i)) + '.' : vez;
+    if (S.mode === 'turbo' && m.build === null) m.build = vez;
+    return m;
+  }
+  function acaoGestao(tipo, txt, fn, ativo, dica, motivo) {
+    const caixa = el('div', undefined, 'acao-gestao'), id = 'dica-' + tipo;
+    const b = botao(txt, fn, ativo); b.dataset.acao = tipo; b.setAttribute('aria-describedby', id);
+    const d = el('small', dica, 'dica'); d.id = id;
+    caixa.append(b, d);
+    if (!ativo && motivo) { const mt = el('small', motivo, 'dica-motivo'); d.append(' ', mt); caixa.dataset.bloqueado = ''; }
+    return caixa;
+  }
+
   function atualizarGestao() {
     const box = $('manage'); box.replaceChildren();
     const i = selecionado;
     if (S.owners[i] !== EU) return;
-    const ok = vezLivre();
-    box.append(el('b', NOMES[i]),
-      botao('Construir (' + fmt(PROPS[i].cost || 0) + ')', () => minha('build', { tile: i }), ok && R.podeConstruir(S, i, EU)),
-      botao('Vender construção', () => minha('sell', { tile: i }), ok && R.podeVender(S, i, EU)),
-      botao('Hipotecar (+' + fmt(PROPS[i].price / 2) + ')', () => minha('mortgage', { tile: i }), ok && R.podeHipotecar(S, i, EU)),
-      botao('Resgatar (' + fmt(R.custoResgate(i)) + ')', () => minha('redeem', { tile: i }), ok && R.podeResgatar(S, i, EU)));
-    if (S.mode === 'turbo') box.append(el('small', 'No Turbo, você constrói quando compra o imóvel ou para nele.'));
-    else if (!ok) box.append(el('small', 'Disponível no seu turno, antes ou depois de jogar os dados.'));
+    const ok = vezLivre(), q = PROPS[i], m = motivosGestao(i);
+    const podeObra = !!q.cost && q.group < 8;
+    box.append(el('b', NOMES[i]));
+    if (podeObra) box.append(
+      acaoGestao('build', 'Construir (' + fmt(q.cost) + ')', () => minha('build', { tile: i }), ok && R.podeConstruir(S, i, EU),
+        S.mode === 'turbo' ? 'Sobe um nível (casa → sobrado → edifício → complexo) e o aluguel aumenta. No Turbo, constrói ao parar no seu imóvel.'
+          : 'Sobe um nível (casa → sobrado → edifício → complexo) e o aluguel aumenta. Precisa do bairro inteiro e de construir por igual.', m.build),
+      acaoGestao('sell', 'Vender construção', () => minha('sell', { tile: i }), ok && R.podeVender(S, i, EU),
+        'Desfaz um nível e devolve ' + fmt(q.cost / 2) + ' (metade do custo). O aluguel cai.', m.sell));
+    box.append(
+      acaoGestao('mortgage', 'Hipotecar (+' + fmt(q.price / 2) + ')', () => minha('mortgage', { tile: i }), ok && R.podeHipotecar(S, i, EU),
+        'Recebe ' + fmt(q.price / 2) + ' agora. Enquanto estiver hipotecado, o imóvel não cobra aluguel.', m.mortgage),
+      acaoGestao('redeem', 'Resgatar (' + fmt(R.custoResgate(i)) + ')', () => minha('redeem', { tile: i }), ok && R.podeResgatar(S, i, EU),
+        'Paga ' + fmt(R.custoResgate(i)) + ' (o valor da hipoteca + 10%) e o imóvel volta a cobrar aluguel.', m.redeem));
   }
 
   function selectDe(valores, rotulo) {
