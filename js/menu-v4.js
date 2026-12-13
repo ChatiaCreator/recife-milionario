@@ -28,7 +28,8 @@
  let current='inicio';
  const show=(screen,focus=true)=>{
   current=screen;
-  all.forEach(e=>e.classList.toggle('v4-hidden',!(groups[screen]||[]).includes(e)));
+  // Os dois h3 originais permanecem no DOM, mas o título da tela V4 é único.
+  all.forEach(e=>e.classList.toggle('v4-hidden',heads.includes(e)||!(groups[screen]||[]).includes(e)));
   nav.classList.toggle('v4-hidden',screen!=='inicio');
   title.classList.toggle('v4-hidden',screen==='inicio');
   title.textContent=labels[screen]||'';
