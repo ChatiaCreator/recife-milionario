@@ -32,7 +32,10 @@ const esperarSom = (page, nome, ms = 20000) => page.waitForFunction(n => window.
     await page.click('#somMenu');
     const d = await page.evaluate(() => ({ t: document.getElementById('somMenu').textContent, p: document.getElementById('somMenu').getAttribute('aria-pressed'), g: JSON.parse(localStorage.getItem('recife-som')), cx: document.getElementById('somLigado').checked, vol: document.getElementById('somVolume').disabled }));
     ok(d.p === 'false' && /desligado/.test(d.t) && d.g.ligado === false, 'clicar desliga e guarda no aparelho');
-    ok(!d.cx && d.vol, 'opções do Menu da partida acompanham (caixa desmarcada, volume travado)');
+    ok(!d.cx && !d.vol, 'opções do Menu da partida acompanham (caixa desmarcada; volume segue ativo, o locutor usa)');
+    await page.click('#locutorMenu');
+    ok(await page.evaluate(() => document.getElementById('somVolume').disabled), 'som e locutor desligados: volume travado');
+    await page.click('#locutorMenu');
     await page.reload();
     ok(await page.evaluate(() => !window.Sons.ligado() && document.getElementById('somMenu').getAttribute('aria-pressed') === 'false'), 'continua desligado depois de recarregar');
     await page.evaluate(() => window.Sons.limparHistorico());
