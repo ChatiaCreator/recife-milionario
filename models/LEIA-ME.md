@@ -14,6 +14,12 @@ Os modelos ficam em pastas por tipo. Cada arquivo que existir substitui a peça 
 |---|---|---|---|---|---|---|
 | `tokens/foliao.glb` | Meshy text-to-3D (`latest`, remesh 6.000 triângulos) | 6.000 | 1024×1024 JPEG (cor base) | 406 KB | 30 | `01a258b1-411f-734d-8615-5fe52bbbdbac` |
 | `tokens/personagens/cozinheira.glb` | Meshy text-to-3D prévia (remesh 6.000) + pintura PBR 2k | 6.260 | 1024×1024 JPEG (só cor base; metal 0, aspereza 0,6 fixos) | 573 KB | 30 (20 + 10) | prévia `01a26cb5-4ed3-754e-b7a1-6e2aaa6f87b1`, pintura `01a26cb6-1c29-7238-8e7a-e13254478017` |
+| `tokens/personagens/folia.glb` | Meshy text-to-3D prévia (remesh 6.000) + pintura PBR 2k | 6.000 | 1024×1024 JPEG (só cor base) | 402 KB | 30 (20 + 10) | prévia `01a26cd0-7ce4-72ee-81f4-3dd1b997b185`, pintura `01a26cd1-29d7-77b5-b1cf-c12a3431e8a6` |
+| `tokens/personagens/empresario.glb` | Meshy text-to-3D prévia (remesh 6.000) + pintura PBR 2k | 6.000 | 1024×1024 JPEG (só cor base) | 327 KB | 30 (20 + 10) | prévia `01a26cd0-7ce0-7217-9f63-c15a70e40cee`, pintura `01a26cd0-f2ee-778c-b369-20bebc0ecde5` |
+| `tokens/personagens/gamer.glb` | Meshy text-to-3D prévia (remesh 6.000) + pintura PBR 2k | 6.000 | 1024×1024 JPEG (só cor base) | 361 KB | 30 (20 + 10) | prévia `01a26cd0-7cc1-779d-856f-6a058d877f45`, pintura `01a26cd1-2c22-7135-8383-54c6e7a4f726` |
+| `tokens/personagens/executivo.glb` | Meshy text-to-3D prévia (remesh 6.000) + pintura PBR 2k | 6.000 | 1024×1024 JPEG (só cor base) | 289 KB | 30 (20 + 10) | prévia `01a26cd0-7cdf-70be-b46b-c228db8fa27f`, pintura `01a26cd0-ef33-7357-b810-f5b21464a817` |
+| `tokens/personagens/estudante.glb` | Meshy text-to-3D prévia (remesh 6.000) + pintura PBR 2k | 6.000 | 1024×1024 JPEG (só cor base) | 385 KB | 30 (20 + 10) | prévia `01a26cd0-7cc2-7195-ac01-3de9e49ec17e`, pintura `01a26cd1-2bee-761e-b4f9-8d8ece1667ff` |
+| `tokens/personagens/construtor.glb` | Meshy text-to-3D prévia (remesh 6.000) + pintura PBR 2k | 6.000 | 1024×1024 JPEG (só cor base) | 334 KB | 30 (20 + 10) | prévia `01a26cd0-7cc0-7277-bae3-d6da271840e5`, pintura `01a26cd1-2c56-701a-91d3-825b860ff4bc` |
 
 Otimização aplicada com `@gltf-transform/cli` 4: `center --pivot below` (base no chão, origem no centro), `resize 1024`, `jpeg 86`, `prune`, `weld`. Validado sem erros nem avisos (`gltf-transform validate`).
 
@@ -76,6 +82,6 @@ Receita (a mesma da cozinheira, prompt em `studio/personagens/cozinheira.txt`): 
 
 | Personagem | Estado |
 |---|---|
-| cozinheira | pronto (teste, v0.9.10) |
-| foliã, empresário, gamer, executivo, estudante, construtor | aguardando aprovação da cozinheira |
+| cozinheira | pronto (v0.9.10) |
+| foliã, empresário, gamer, executivo, estudante, construtor | prontos (v0.9.11; 180 créditos, gerados juntos) |
 | folião | usa `tokens/foliao.glb` |
