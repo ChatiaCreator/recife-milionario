@@ -561,3 +561,18 @@ html body #game.mapa-jogo #decisaoStatus:empty{display:none}
  html body #game.mapa-jogo #trade :is(select+small,select+select,button){margin:0}
  html body #game.mapa-jogo #trade :is(select+select,button,button+small){grid-column:1/-1}
 }
+
+/* A última jogada e as etiquetas de estado não devem deslocar a câmera. */
+@media(max-width:700px) and (orientation:portrait){
+ html body #game.mapa-jogo #faixaJogada{min-height:29px}
+ html body #game.mapa-jogo #players[data-arranjo="faixa"] .player{
+  height:clamp(78px,11vh,102px);align-content:start;grid-auto-rows:max-content;
+  overflow-y:auto;scrollbar-width:thin;
+ }
+}
+@media(max-width:700px) and (max-height:700px) and (orientation:portrait){
+ html body #game.mapa-jogo #purchaseInfo:has(>img){grid-template-columns:48px minmax(0,1fr);gap:3px 7px}
+ html body #game.mapa-jogo #purchaseInfo>img:first-child{height:46px}
+ html body #game.mapa-jogo #purchaseInfo .decisao-casa{font-size:16px}
+ html body #game.mapa-jogo #purchaseInfo p{font-size:13px;line-height:1.25}
+}
