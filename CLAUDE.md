@@ -59,6 +59,10 @@ Regras do combinado:
 
 Plano em `GAMEPLAY_V2.md` (referência de ritmo: Business Tour, sem copiar nada dele). Regras novas só no modo novo "Turbo Recife"; Clássico, Resenha e Caos não mudam. Uma etapa por PR, e a próxima só começa depois que a anterior estiver estável e aprovada. Etapa 1 (motor de turnos, roteiro de movimentos `s.passos` e câmera dinâmica) feita. Etapa 2 (modo Turbo, painel de obra `#obra`, resumo `#resumoCasa`, construção que sobe no 3D) feita. Etapa 3 (cronômetro do anfitrião, fim de turno automático, `s.divida`, saldos e moedas animados, última jogada marcada, compensação de quem joga depois) feita. MAP EXPERIENCE (plano em `MAP_EXPERIENCE.md`, PR #18, aprovado): M1 feito — `#game.mapa-jogo` com `#mesa` (HUD `#hudTopo`, faixa `#players.mesa-jogadores`, `.mesa-tabuleiro`, `#janelaDecisao`, `#fichaCasa`, aviso `#message`), barra `#barraAcoes` (`#roll`/`#payJail`/`#end`/`#esperaVez` e botões `[data-gaveta]`) e gavetas `aside.gaveta` (`#gavetaImoveis`, `#gavetaCartas`, `#gavetaNegociar`, `#gavetaHistorico`, `#gavetaMenu`). M2 feito: no computador (≥ 1024×550) `#players[data-arranjo]` vira `cantos` (até 4) ou `laterais` (5 a 8), com `.player[data-lugar]` (`organizarMesa`); celular e tablet ficam em `faixa`. Nada de estilo escrito direto pelo JS (`el.style`): só variáveis CSS (`--cor-vez`, `--janela-topo`) e classes/atributos. Estilo provisório de componentes novos fica em `<style id="estilo-provisorio">` no `index.html`, com `:where()`, para o CSS do GPT sempre vencer.
 
+## MAP EXPERIENCE
+
+Proposta em `MAP_EXPERIENCE.md`: o mapa vira o centro da tela (HUD em cima, jogadores em volta, barra de ações embaixo, janelas e gavetas sob demanda). Não muda regras. Entregas M1 a M5, uma por PR, depois da Etapa 3. Os IDs atuais continuam; só mudam de lugar.
+
 ## Roteiro
 
 V0.5 multiplayer (feito: anfitrião + PeerJS) → V0.6 modelos 3D do Meshy (feito: tabuleiro 3D; Lote 01 dados + peão folião; próximos lotes em `models/LEIA-ME.md`) → V0.7 câmera e animações → V0.8 locutor e efeitos sonoros → V0.9 testes e balanceamento → V1.0 lançamento.
